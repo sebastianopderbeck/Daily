@@ -1,16 +1,17 @@
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { BranchSlice, DayKey, RepoRef, TimeRange } from '../domain/types'
+import type { BranchSlice, DailySchedule, DayFile, DayKey, RepoRef, TimeRange } from '../domain/types'
 import type { DailyConfig } from '../collectors/config'
 import type { SessionFile } from '../collectors/sessions'
 import type { ScriptInput } from '../domain/scriptInput'
-import { dayKeyOf } from '../domain/days'
+import { dayKeyOf, dayRange } from '../domain/days'
 import { DEFAULT_SCHEDULE } from '../domain/schedule'
 import { decodeDayFile } from '../domain/dayFileCodec'
-import { at, mondayItem, pr, session } from '../domain/__fixtures__/builders'
+import { at, mondayItem, pr, sampleWindowFile, session } from '../domain/__fixtures__/builders'
 import { OTHER_PROJECTS_LANE } from '../domain/timeline'
 import { runDaily, type DailyDeps } from './runDaily'
+import { writeWindowFile } from './site'
 
 const config: DailyConfig = {
   workOwners: ['acme'],
@@ -48,13 +49,18 @@ interface Setup {
   sessionsByDay?: Record<DayKey, SessionFile[]>
   now?: string
   lastCovered?: DayKey | null
+  schedule?: DailySchedule
   overrides?: Partial<DailyDeps>
 }
+
+const storedWindow = (day: DayKey, overrides: Partial<DayFile> = {}): DayFile =>
+  sampleWindowFile({ day, range: { start: at('11:00', day), end: at('11:00', day) }, generatedAt: `${day}T13:55:00.000Z`, ...overrides })
 
 const setup = ({
   sessionsByDay = { '2026-12-11': [workSession('s1', '2026-12-11', 'Modales')] },
   now = '2026-12-14T13:55:00Z',
   lastCovered = '2026-12-10',
+  schedule = DEFAULT_SCHEDULE,
   overrides = {},
 }: Setup = {}) => {
   const home = mkdtempSync(join(tmpdir(), 'daily-home-'))
@@ -67,9 +73,10 @@ const setup = ({
     home,
     projectsDir: '/no/importa',
     distDir,
+    repoDir: '/w/Daily',
     now: () => new Date(now),
     run: async () => ({ code: 0, stdout: '', stderr: '' }),
-    config,
+    config: { ...config, schedule },
     readSessionDays: async (_dir: string, range: TimeRange) => sessionsByDay[dayKeyOf(range.start)] ?? [],
     resolveRepo: async (cwd) => REPOS[cwd ?? ''] ?? { owner: 'local', name: 'x', root: null, isWorktree: false },
     commitsOn: async () => [],
@@ -86,8 +93,9 @@ const setup = ({
     ...overrides,
   }
   const readDay = (day: DayKey) => decodeDayFile(readFileSync(join(home, 'data', `${day}.json`), 'utf8'))
+  const readWindow = (day: DayKey) => decodeDayFile(readFileSync(join(home, 'data', 'ventanas', `${day}.json`), 'utf8'))
   const readState = () => JSON.parse(readFileSync(join(home, 'state.json'), 'utf8')) as { lastCovered: DayKey | null }
-  return { deps, home, scriptInputs, opened, readDay, readState }
+  return { deps, home, scriptInputs, opened, readDay, readWindow, readState }
 }
 
 describe('runDaily', () => {
@@ -97,19 +105,19 @@ describe('runDaily', () => {
     expect(result.generated).toEqual(['2026-12-11', '2026-12-12', '2026-12-13'])
     expect(result.generated.every((day) => existsSync(join(home, 'data', `${day}.json`)))).toBe(true)
     expect(readState().lastCovered).toBe('2026-12-13')
-    expect(result.opened).toMatch(/#\/2026-12-11$/)
+    expect(result.opened).toMatch(/index\.html$/)
   })
 
   it('keeps going when GitHub fails, records the error and keeps the state', async () => {
     const { deps, readDay, readState } = setup({ overrides: { fetchPullRequests: async () => Promise.reject(new Error('gh: not logged in')) } })
-    expect((await runDaily(deps, {})).opened).toMatch(/#\/2026-12-11$/)
+    expect((await runDaily(deps, {})).opened).toMatch(/index\.html$/)
     expect(readDay('2026-12-11').pullRequests.error).toBe('gh: not logged in')
     expect(readState().lastCovered).toBe('2026-12-10')
   })
 
   it('keeps the state when Monday fails', async () => {
     const { deps, readDay, readState } = setup({ overrides: { fetchMonday: async () => Promise.reject(new Error('Monday: Not Authenticated')) } })
-    expect((await runDaily(deps, {})).opened).toMatch(/#\/2026-12-11$/)
+    expect((await runDaily(deps, {})).opened).toMatch(/index\.html$/)
     expect(readDay('2026-12-11').monday.error).toBe('Monday: Not Authenticated')
     expect(readState().lastCovered).toBe('2026-12-10')
   })
@@ -119,7 +127,7 @@ describe('runDaily', () => {
       sessionsByDay: { '2026-12-11': [workSession('s1', '2026-12-11', 'Modales')], '2026-12-12': [personalSession('p1', '2026-12-12')] },
     })
     await runDaily(deps, {})
-    expect(scriptInputs.map((input) => input.day)).toEqual(['2026-12-11'])
+    expect(scriptInputs.filter((input) => !input.ventana).map((input) => input.day)).toEqual(['2026-12-11'])
     expect(readDay('2026-12-12').script.ayer).toEqual([])
     expect(readDay('2026-12-13').script.ayer).toEqual([])
   })
@@ -129,7 +137,7 @@ describe('runDaily', () => {
       sessionsByDay: { '2026-12-11': [workSession('s1', '2026-12-11', 'Modales')], '2026-12-12': [workSession('s2', '2026-12-12', 'Arreglo del sábado')] },
     })
     await runDaily(deps, {})
-    const friday = scriptInputs.find((input) => input.day === '2026-12-11')
+    const friday = scriptInputs.find((input) => input.day === '2026-12-11' && !input.ventana)
     expect(friday?.topics.map((item) => item.name)).toEqual(['Modales', 'Arreglo del sábado'])
   })
 
@@ -148,12 +156,12 @@ describe('runDaily', () => {
 
   it('opens the browser after noon on a manual run', async () => {
     const { deps } = setup({ now: '2026-12-14T15:30:00Z' })
-    expect((await runDaily(deps, {})).opened).toMatch(/#\/2026-12-11$/)
+    expect((await runDaily(deps, {})).opened).toMatch(/index\.html$/)
   })
 
-  it('opens the last day with work after a holiday', async () => {
+  it('opens the page without a route after a holiday', async () => {
     const { deps } = setup({ now: '2026-12-15T13:55:00Z', lastCovered: '2026-12-10' })
-    expect((await runDaily(deps, {})).opened).toMatch(/#\/2026-12-11$/)
+    expect((await runDaily(deps, {})).opened).toMatch(/index\.html$/)
   })
 
   it('does not record coverage when regenerating one day on a first run', async () => {
@@ -189,9 +197,19 @@ describe('runDaily', () => {
     expect(friday.stats.sessions).toBe(1)
     expect(friday.stats.waitingReview).toBe(1)
     expect(friday.topics[0]?.name).toBe('Modales')
-    expect(friday.timeline.lanes[0]?.repo).toBe('acme/web-app')
+    expect(friday.strips[0]?.timeline.lanes[0]?.repo).toBe('acme/web-app')
     expect(friday.workLabel).toBe('Acme')
     expect(friday.monday.inProgressLabel).toBe('En Desarrollo')
+  })
+
+  it('stores the period of the day and the daily it was made for', async () => {
+    const { deps, readDay } = setup()
+    await runDaily(deps, {})
+    const friday = readDay('2026-12-11')
+    expect(friday.kind).toBe('dia')
+    expect(friday.range).toEqual(dayRange('2026-12-11'))
+    expect(friday.dailyAt).toEqual(new Date('2026-12-14T14:00:00Z'))
+    expect(friday.strips[0]?.timeline.dailyMinutes).toBe(660)
   })
 
   it('keeps personal repos out of the work timeline but not out of the full one', async () => {
@@ -199,8 +217,8 @@ describe('runDaily', () => {
       sessionsByDay: { '2026-12-11': [workSession('s1', '2026-12-11', 'Modales'), personalSession('p1', '2026-12-11')] },
     })
     await runDaily(deps, {})
-    expect(readDay('2026-12-11').timeline.lanes.map((lane) => lane.repo)).toEqual(['acme/web-app'])
-    expect(readDay('2026-12-11').timelineAll.lanes.map((lane) => lane.repo)).toEqual(['acme/web-app', OTHER_PROJECTS_LANE])
+    expect(readDay('2026-12-11').strips[0]?.timeline.lanes.map((lane) => lane.repo)).toEqual(['acme/web-app'])
+    expect(readDay('2026-12-11').strips[0]?.timelineAll.lanes.map((lane) => lane.repo)).toEqual(['acme/web-app', OTHER_PROJECTS_LANE])
   })
 
   it('takes the commits from the pull request and asks git only for branches without one', async () => {
@@ -228,12 +246,93 @@ describe('runDaily', () => {
     const topics = readDay('2026-12-11').topics
     expect(topics.find((item) => item.name === 'Modales')?.commits.map((commit) => commit.headline)).toEqual(['feat: desde el PR'])
     expect(topics.find((item) => item.name === 'Sin PR')?.commits.map((commit) => commit.headline)).toEqual(['feat: desde git'])
-    expect(branchesAskedToGit).toEqual(['feat/sin-pr'])
+    expect([...new Set(branchesAskedToGit)]).toEqual(['feat/sin-pr'])
   })
 
   it('starts from the previous business day on the first run', async () => {
     const { deps } = setup({ lastCovered: null })
     mkdirSync(join(deps.home, 'data'), { recursive: true })
     expect((await runDaily(deps, {})).generated).toEqual(['2026-12-11', '2026-12-12', '2026-12-13'])
+  })
+
+  it("generates the window of today's daily with its own text", async () => {
+    const { deps, scriptInputs, readWindow } = setup()
+    await runDaily(deps, {})
+    const monday = readWindow('2026-12-14')
+    expect(monday.kind).toBe('ventana')
+    expect(monday.range).toEqual({ start: new Date('2026-12-11T14:00:00Z'), end: new Date('2026-12-14T14:00:00Z') })
+    expect(monday.dailyAt).toEqual(monday.range.end)
+    expect(monday.topics.map((item) => item.name)).toEqual(['Modales'])
+    expect(monday.strips.map((strip) => strip.day)).toEqual(['2026-12-11'])
+    expect(scriptInputs.find((input) => input.day === '2026-12-14')?.ventana).toEqual({ desde: '2026-12-11 11:00', hasta: '2026-12-14 11:00' })
+  })
+
+  it('backfills the missing windows', async () => {
+    const { deps } = setup()
+    expect((await runDaily(deps, {})).windows).toEqual(['2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-14'])
+  })
+
+  it('skips complete windows and redoes the ones with errors', async () => {
+    const { deps, home } = setup()
+    await Promise.all(['2026-12-08', '2026-12-09', '2026-12-10'].map((day) => writeWindowFile(home, storedWindow(day))))
+    await writeWindowFile(home, storedWindow('2026-12-11', { monday: { ...sampleWindowFile().monday, error: 'x' } }))
+    expect((await runDaily(deps, {})).windows).toEqual(['2026-12-11', '2026-12-14'])
+  })
+
+  it('follows a 9:30 daily', async () => {
+    const { deps, readDay, readWindow } = setup({ schedule: { ...DEFAULT_SCHEDULE, lun: '09:30' }, now: '2026-12-14T12:25:00Z' })
+    await runDaily(deps, {})
+    expect(readWindow('2026-12-14').range.end).toEqual(new Date('2026-12-14T12:30:00Z'))
+    expect(readDay('2026-12-11').dailyAt).toEqual(new Date('2026-12-14T12:30:00Z'))
+  })
+
+  it('does not open the browser one hour after the daily on a scheduled run', async () => {
+    const { deps, opened } = setup({ schedule: { ...DEFAULT_SCHEDULE, lun: '09:30' }, now: '2026-12-14T13:31:00Z' })
+    expect((await runDaily(deps, { scheduled: true })).opened).toBeNull()
+    expect(opened).toEqual([])
+  })
+
+  it("targets the next daily on an afternoon run and keeps today's window", async () => {
+    const { deps, home } = setup({ now: '2026-12-14T18:00:00Z' })
+    await writeWindowFile(home, storedWindow('2026-12-14'))
+    const { windows } = await runDaily(deps, {})
+    expect(windows.at(-1)).toBe('2026-12-15')
+    expect(windows).not.toContain('2026-12-14')
+  })
+
+  it('regenerates the window of a requested day', async () => {
+    const { deps } = setup()
+    expect((await runDaily(deps, { day: '2026-12-11', noOpen: true })).windows).toEqual(['2026-12-11'])
+    expect((await runDaily(deps, { day: '2026-12-12', noOpen: true })).windows).toEqual([])
+  })
+
+  it('writes days, windows, schedule and repoDir to the site', async () => {
+    const { deps, home } = setup()
+    await runDaily(deps, {})
+    const dataJs = readFileSync(join(home, 'site', 'data.js'), 'utf8')
+    expect(dataJs).toContain('"windows":{"2026-12-')
+    expect(dataJs).toContain('"repoDir":"/w/Daily"')
+    expect(dataJs).toContain('"schedule":{"lun":"11:00"')
+    expect(dataJs).toContain('"timeline":')
+  })
+
+  it('asks claude for at most three texts at a time', async () => {
+    const days = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11']
+    const sessionsByDay = Object.fromEntries(days.map((day, index) => [day, [workSession(`s${index}`, day, `Tema ${day}`)]]))
+    let inFlight = 0
+    let peak = 0
+    let calls = 0
+    const writeScript: DailyDeps['writeScript'] = async () => {
+      calls += 1
+      inFlight += 1
+      peak = Math.max(peak, inFlight)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      inFlight -= 1
+      return { script: { ayer: ['dicho por claude'], hoy: [], necesito: [], source: 'claude' }, topicSummaries: {} }
+    }
+    const { deps } = setup({ sessionsByDay, overrides: { writeScript } })
+    await runDaily(deps, {})
+    expect(calls).toBeGreaterThan(3)
+    expect(peak).toBeLessThanOrEqual(3)
   })
 })

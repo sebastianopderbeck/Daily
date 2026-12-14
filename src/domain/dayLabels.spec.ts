@@ -1,4 +1,4 @@
-import { fullDayLabel, longDayLabel, shortDayLabel, weekdayLabel } from './dayLabels'
+import { compactDayLabel, fullDayLabel, longDayLabel, shortDayLabel, weekdayLabel } from './dayLabels'
 
 describe('dayLabels', () => {
   it('names the day in Spanish', () => {
@@ -11,5 +11,10 @@ describe('dayLabels', () => {
 describe('weekdayLabel', () => {
   it('names only the weekday', () => {
     expect(weekdayLabel('2026-12-11')).toBe('viernes')
+  })
+
+  it('names a day compactly', () => {
+    expect(compactDayLabel('2026-12-10')).toBe('Jue 10')
+    expect(compactDayLabel('2026-12-14')).toBe('Lun 14')
   })
 })

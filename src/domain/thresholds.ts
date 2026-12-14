@@ -5,8 +5,6 @@ export const IDLE_GAP_MS = 15 * MINUTE_MS
 export const COMMIT_GROUP_GAP_MS = 5 * MINUTE_MS
 export const STALE_REVIEW_MS = 24 * HOUR_MS
 export const BIG_PR_FILES = 50
-export const DAILY_HOUR = 11
-export const LATE_OPEN_HOUR = 12
 export const AXIS_START_HOUR = 8
 export const AXIS_END_HOUR = 20
 export const HISTORY_DAYS = 60
@@ -22,3 +20,5 @@ export const DEFAULT_RUN_TIMEOUT_MS = 30_000
 export const CLAUDE_TIMEOUT_MS = 2 * MINUTE_MS
 export const BUILD_TIMEOUT_MS = 3 * MINUTE_MS
 export const MONDAY_TIMEOUT_MS = 30_000
+
+export const MAX_PARALLEL_SCRIPTS = 3

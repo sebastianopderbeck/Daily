@@ -151,3 +151,10 @@ a.bar:hover {
   font-weight: 600;
   cursor: pointer;
 }
+
+.stripLabel {
+  margin: 4px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink-soft);
+}

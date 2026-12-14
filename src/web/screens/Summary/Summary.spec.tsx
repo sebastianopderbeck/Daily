@@ -1,7 +1,8 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { DayFile } from '../../../domain/types'
-import { buildTimeline } from '../../../domain/timeline'
+import { dayRange } from '../../../domain/days'
+import { dayStrip } from '../../../domain/timeline'
 import { sampleDayFile, topic } from '../../../domain/__fixtures__/builders'
 import Summary from './Summary'
 
@@ -13,16 +14,13 @@ const topics = [
 const dayFile = (overrides: Partial<DayFile> = {}): DayFile =>
   sampleDayFile({
     topics,
-    timeline: buildTimeline(
-      topics.filter((item) => item.isWork),
-      '2026-12-10',
-    ),
-    timelineAll: buildTimeline(topics, '2026-12-10'),
+    strips: [dayStrip(topics, '2026-12-10', dayRange('2026-12-10'), 660)],
     script: { ayer: ['Migré los modales (#2214)'], hoy: ['Sigo con Tiendas'], necesito: [], source: 'claude' },
     ...overrides,
   })
 
-const renderSummary = (file: DayFile = dayFile()) => render(<Summary file={file} previousDay={null} nextDay={null} onNavigate={() => undefined} />)
+const renderSummary = (file: DayFile = dayFile()) =>
+  render(<Summary file={file} previousDay={null} nextDay={null} onNavigate={() => undefined} onSwitchPeriod={() => undefined} />)
 
 describe('Summary', () => {
   beforeEach(() => localStorage.clear())
@@ -72,8 +70,7 @@ describe('Summary', () => {
     renderSummary(
       dayFile({
         topics: [],
-        timeline: buildTimeline([], '2026-12-13'),
-        timelineAll: buildTimeline([], '2026-12-13'),
+        strips: [dayStrip([], '2026-12-13', dayRange('2026-12-13'), null)],
         script: { ayer: [], hoy: [], necesito: [], source: 'rules' },
         stats: { ...sampleDayFile().stats, sessions: 0, hiddenSessions: 0, hiddenRepos: [] },
       }),

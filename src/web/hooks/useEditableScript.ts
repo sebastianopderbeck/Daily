@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
-import type { DailyScript, DayKey } from '../../domain/types'
+import type { DailyScript } from '../../domain/types'
 import { scriptToText } from '../../domain/scriptText'
+import { readStored, writeStored } from '../data/localStore'
 
 interface EditableScript {
   text: string
@@ -9,41 +10,22 @@ interface EditableScript {
   reset: () => void
 }
 
-const storageKey = (day: DayKey): string => `daily:script:${day}`
-
-const readStored = (key: string): string | null => {
-  try {
-    return window.localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
-
-const writeStored = (key: string, value: string | null): void => {
-  try {
-    if (value === null) window.localStorage.removeItem(key)
-    else window.localStorage.setItem(key, value)
-  } catch {
-    return
-  }
-}
-
-export const useEditableScript = (day: DayKey, script: DailyScript): EditableScript => {
+export const useEditableScript = (storageKey: string, script: DailyScript): EditableScript => {
   const original = useMemo(() => scriptToText(script), [script])
-  const [stored, setStored] = useState<string | null>(() => readStored(storageKey(day)))
+  const [stored, setStored] = useState<string | null>(() => readStored(storageKey))
 
   const setText = useCallback(
     (text: string): void => {
-      writeStored(storageKey(day), text)
+      writeStored(storageKey, text)
       setStored(text)
     },
-    [day],
+    [storageKey],
   )
 
   const reset = useCallback((): void => {
-    writeStored(storageKey(day), null)
+    writeStored(storageKey, null)
     setStored(null)
-  }, [day])
+  }, [storageKey])
 
   return { text: stored ?? original, isEdited: stored !== null, setText, reset }
 }

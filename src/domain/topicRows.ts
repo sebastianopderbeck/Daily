@@ -1,6 +1,6 @@
 import type { DayFile } from './types'
 import { attachPullRequests, mondayItemFor } from './crossref'
-import { formatTimeRange } from './durations'
+import { formatSpan } from './durations'
 import { mondayVariant, prStateLabel, prVariant, type StatusVariant } from './statusVariant'
 
 export interface TopicPrChip {
@@ -40,7 +40,7 @@ export const topicRows = ({ topics, pullRequests, monday }: DayFile, showOthers:
       name: topic.name,
       repoName: topic.repo.split('/').at(-1) ?? topic.repo,
       branch: topic.branch,
-      timeRange: formatTimeRange(topic.start, topic.end),
+      timeRange: formatSpan(topic.start, topic.end),
       prompts: topic.prompts,
       isWork: topic.isWork,
       prs: prs.map((pr) => ({ key: `${pr.repo}#${pr.number}`, url: pr.url, label: `#${pr.number} ${prStateLabel(pr)}`, variant: prVariant(pr) })),

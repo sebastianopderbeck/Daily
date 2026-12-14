@@ -1,5 +1,17 @@
-import { adjacentDays, landingDay, navigableDays, parseHash, routeToHash } from './navigation'
-import { sampleDayFile } from './__fixtures__/builders'
+import {
+  adjacentDays,
+  dayForWindow,
+  landingDay,
+  landingRoute,
+  navigableDays,
+  navigableWindows,
+  parseHash,
+  parsePeriod,
+  routeToHash,
+  switchRoute,
+  windowForDay,
+} from './navigation'
+import { sampleDayFile, sampleWindowFile } from './__fixtures__/builders'
 
 const withSessions = (day: string, sessions: number) => sampleDayFile({ day, stats: { ...sampleDayFile().stats, sessions } })
 
@@ -33,16 +45,23 @@ describe('adjacentDays', () => {
 
 describe('parseHash', () => {
   it('reads the three views', () => {
-    expect(parseHash('#/2026-12-10')).toEqual({ day: '2026-12-10', view: 'resumen' })
-    expect(parseHash('#/2026-12-10/daily')).toEqual({ day: '2026-12-10', view: 'daily' })
+    expect(parseHash('#/2026-12-10')).toEqual({ period: 'dia', day: '2026-12-10', view: 'resumen' })
+    expect(parseHash('#/2026-12-10/daily')).toEqual({ period: 'dia', day: '2026-12-10', view: 'daily' })
     expect(parseHash('#/2026-12-10/tema/acme-web-app--feat-x')).toEqual({
+      period: 'dia',
       day: '2026-12-10',
       view: 'tema',
       topicId: 'acme-web-app--feat-x',
     })
   })
 
+  it('reads the window routes', () => {
+    expect(parseHash('#/ventana/2026-12-14')).toEqual({ period: 'ventana', day: '2026-12-14', view: 'resumen' })
+    expect(parseHash('#/ventana/2026-12-14/tema/a--b')).toEqual({ period: 'ventana', day: '2026-12-14', view: 'tema', topicId: 'a--b' })
+  })
+
   it('ignores anything else', () => {
+    expect(parseHash('#/ventana')).toBeNull()
     expect(parseHash('')).toBeNull()
     expect(parseHash('#/hola')).toBeNull()
   })
@@ -50,8 +69,62 @@ describe('parseHash', () => {
 
 describe('routeToHash', () => {
   it('is the inverse of parseHash', () => {
-    expect(routeToHash({ day: '2026-12-10', view: 'tema', topicId: 'a--b' })).toBe('#/2026-12-10/tema/a--b')
-    expect(routeToHash({ day: '2026-12-10', view: 'daily' })).toBe('#/2026-12-10/daily')
-    expect(routeToHash({ day: '2026-12-10', view: 'resumen' })).toBe('#/2026-12-10')
+    expect(routeToHash({ period: 'dia', day: '2026-12-10', view: 'tema', topicId: 'a--b' })).toBe('#/2026-12-10/tema/a--b')
+    expect(routeToHash({ period: 'dia', day: '2026-12-10', view: 'daily' })).toBe('#/2026-12-10/daily')
+    expect(routeToHash({ period: 'dia', day: '2026-12-10', view: 'resumen' })).toBe('#/2026-12-10')
+    expect(routeToHash({ period: 'ventana', day: '2026-12-14', view: 'daily' })).toBe('#/ventana/2026-12-14/daily')
+    expect(routeToHash({ period: 'ventana', day: '2026-12-14', view: 'resumen' })).toBe('#/ventana/2026-12-14')
+  })
+})
+
+describe('windows and days', () => {
+  const days = { '2026-12-10': sampleDayFile({ day: '2026-12-10' }), '2026-12-11': sampleDayFile({ day: '2026-12-11' }) }
+  const windows = { '2026-12-14': sampleWindowFile(), '2026-12-11': sampleWindowFile({ day: '2026-12-11' }) }
+
+  it('orders the windows', () => {
+    expect(navigableWindows(windows)).toEqual(['2026-12-11', '2026-12-14'])
+  })
+
+  it('maps a day to the window of the next daily', () => {
+    expect(windowForDay('2026-12-11', ['2026-12-11', '2026-12-14'])).toBe('2026-12-14')
+    expect(windowForDay('2026-12-15', ['2026-12-11', '2026-12-14'])).toBe('2026-12-14')
+    expect(windowForDay('2026-12-11', [])).toBeNull()
+  })
+
+  it('maps a window to the last day before its daily', () => {
+    expect(dayForWindow('2026-12-14', ['2026-12-10', '2026-12-11'])).toBe('2026-12-11')
+    expect(dayForWindow('2026-12-09', ['2026-12-10', '2026-12-11'])).toBe('2026-12-11')
+    expect(dayForWindow('2026-12-14', [])).toBeNull()
+  })
+
+  it('lands on the last window, or today without windows', () => {
+    expect(landingRoute('ventana', '2026-12-14', days, windows)).toEqual({ period: 'ventana', day: '2026-12-14', view: 'resumen' })
+    expect(landingRoute('ventana', '2026-12-14', {}, {})).toEqual({ period: 'ventana', day: '2026-12-14', view: 'resumen' })
+    expect(landingRoute('dia', '2026-12-14', days, windows)).toEqual({ period: 'dia', day: '2026-12-11', view: 'resumen' })
+  })
+
+  it('switches to the summary of the other view', () => {
+    expect(switchRoute({ period: 'dia', day: '2026-12-11', view: 'tema', topicId: 'x' }, 'ventana', days, windows)).toEqual({
+      period: 'ventana',
+      day: '2026-12-14',
+      view: 'resumen',
+    })
+    expect(switchRoute({ period: 'ventana', day: '2026-12-14', view: 'resumen' }, 'dia', days, windows)).toEqual({
+      period: 'dia',
+      day: '2026-12-11',
+      view: 'resumen',
+    })
+    expect(switchRoute({ period: 'dia', day: '2026-12-11', view: 'resumen' }, 'ventana', days, {})).toEqual({
+      period: 'ventana',
+      day: '2026-12-11',
+      view: 'resumen',
+    })
+  })
+
+  it('reads a stored view', () => {
+    expect(parsePeriod('ventana')).toBe('ventana')
+    expect(parsePeriod('dia')).toBe('dia')
+    expect(parsePeriod('otra')).toBe('dia')
+    expect(parsePeriod(null)).toBe('dia')
   })
 })

@@ -1,27 +1,29 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { Commit, DailyScript, DayFile, DayKey, MondayItem, PullRequest, RepoRef, TimeRange, Topic } from '../domain/types'
+import type { Commit, DailyScript, DayFile, DayKey, MondayItem, PeriodKind, PullRequest, RepoRef, TimeRange, Topic } from '../domain/types'
 import type { DailyConfig } from '../collectors/config'
 import type { Runner } from '../collectors/run'
 import type { readSessionDays } from '../collectors/sessions'
 import type { fetchPullRequests } from '../collectors/github'
 import type { writeScript } from '../collectors/claudeScript'
 import { advanceCoverage, dayKeyOf, dayRange, daysToGenerate } from '../domain/days'
-import { landingDay } from '../domain/navigation'
+import { dailyAtOn, dailyMinutesOn, isLateRun, targetDaily } from '../domain/schedule'
+import { dailyWindow, windowStatusOf, windowsToGenerate } from '../domain/dailyWindows'
 import { buildTopics, computeStats, isDefaultBranch, type ResolvedSession } from '../domain/topics'
 import { attachPullRequests, isWaitingReview, prCommitsWithin } from '../domain/crossref'
-import { buildTimeline } from '../domain/timeline'
+import { buildStrips, dayStrip } from '../domain/timeline'
 import { ruleNecesito, ruleScript } from '../domain/ruleScript'
 import { buildScriptInput, scriptTopicsFor } from '../domain/scriptInput'
-import { LATE_OPEN_HOUR } from '../domain/thresholds'
-import { localHour } from '../domain/timezone'
-import { readRecentDayFiles, writeDayFile, writeSite } from './site'
+import { MAX_PARALLEL_SCRIPTS } from '../domain/thresholds'
+import { mapWithLimit } from './concurrency'
+import { readRecentDayFiles, readRecentWindowFiles, writeDayFile, writeSite, writeWindowFile } from './site'
 
 export interface DailyDeps {
   home: string
   projectsDir: string
   distDir: string
+  repoDir: string
   now: () => Date
   run: Runner
   config: DailyConfig
@@ -51,11 +53,21 @@ interface MondayResult {
   error: string | null
 }
 
-interface CollectedDay {
-  day: DayKey
+interface Period {
+  kind: PeriodKind
+  key: DayKey
+  range: TimeRange
+}
+
+interface CollectedPeriod extends Period {
   sessions: ResolvedSession[]
   topics: Topic[]
   github: GithubResult
+}
+
+interface WrittenScript {
+  script: DailyScript
+  topicSummaries: Record<string, string>
 }
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
@@ -74,12 +86,18 @@ const writeState = async (home: string, state: DailyState): Promise<void> => {
   await writeFile(statePath(home), `${JSON.stringify(state, null, 2)}\n`)
 }
 
-const collectDay = async (deps: DailyDeps, day: DayKey): Promise<CollectedDay> => {
-  const range = dayRange(day)
+const fetchGithub = async (deps: DailyDeps, range: TimeRange): Promise<GithubResult> =>
+  deps.fetchPullRequests({ run: deps.run, ghBin: deps.config.binaries.gh, owners: deps.config.workOwners, range }).then(
+    (result) => ({ ...result, error: null }),
+    (error: unknown) => ({ open: [], mergedToday: [], error: messageOf(error) }),
+  )
+
+const collectPeriod = async (deps: DailyDeps, period: Period): Promise<CollectedPeriod> => {
+  const { range } = period
   const files = await deps.readSessionDays(deps.projectsDir, range)
   const sessions = await Promise.all(files.map(async ({ session, projectDir }) => ({ session, repo: await deps.resolveRepo(session.cwd, projectDir) })))
   const built = buildTopics(sessions, deps.config.workOwners)
-  const github = await fetchGithub(deps, day)
+  const github = await fetchGithub(deps, range)
   const prsByTopic = attachPullRequests(built, [...github.open, ...github.mergedToday])
   const topics = await Promise.all(
     built.map(async (topic) => {
@@ -90,14 +108,8 @@ const collectDay = async (deps: DailyDeps, day: DayKey): Promise<CollectedDay> =
       return { ...topic, commits: await deps.commitsOn(repo, topic.branch, range) }
     }),
   )
-  return { day, sessions, topics, github }
+  return { ...period, sessions, topics, github }
 }
-
-const fetchGithub = async (deps: DailyDeps, day: DayKey): Promise<GithubResult> =>
-  deps.fetchPullRequests({ run: deps.run, ghBin: deps.config.binaries.gh, owners: deps.config.workOwners, range: dayRange(day) }).then(
-    (result) => ({ ...result, error: null }),
-    (error: unknown) => ({ open: [], mergedToday: [], error: messageOf(error) }),
-  )
 
 const fetchMonday = async (deps: DailyDeps): Promise<MondayResult> =>
   deps.fetchMonday().then(
@@ -105,56 +117,57 @@ const fetchMonday = async (deps: DailyDeps): Promise<MondayResult> =>
     (error: unknown) => ({ items: [], boardUrl: null, error: messageOf(error) }),
   )
 
+const periodLabel = ({ kind, key }: Period): string => (kind === 'ventana' ? `ventana ${key}` : key)
+
+const scriptTopicsOf = (collected: CollectedPeriod, topicsByDay: Map<DayKey, Topic[]>): Topic[] =>
+  collected.kind === 'ventana' ? collected.topics.filter((topic) => topic.isWork) : scriptTopicsFor(collected.key, topicsByDay)
+
 const scriptFor = async (
   deps: DailyDeps,
-  collected: CollectedDay,
+  collected: CollectedPeriod,
   topicsByDay: Map<DayKey, Topic[]>,
   monday: MondayResult,
   now: Date,
-): Promise<{ script: DailyScript; topicSummaries: Record<string, string> }> => {
-  const { day, github } = collected
-  const topics = scriptTopicsFor(day, topicsByDay)
+): Promise<WrittenScript> => {
+  const { github } = collected
+  const topics = scriptTopicsOf(collected, topicsByDay)
   const prsByTopic = attachPullRequests(topics, [...github.open, ...github.mergedToday])
   const rules = ruleScript({ topics, prsByTopic, openPrs: github.open, items: monday.items, inProgressLabel: deps.config.monday.inProgressLabel, now })
   if (topics.length === 0) return { script: rules, topicSummaries: {} }
   const input = buildScriptInput({
-    day,
+    day: collected.key,
     topics,
     prsByTopic,
     openPrs: github.open,
     items: monday.items,
     ruleNecesito: ruleNecesito({ prsByTopic, openPrs: github.open, now }),
+    ventana: collected.kind === 'ventana' ? collected.range : undefined,
   })
   try {
     const { script, topicSummaries } = await deps.writeScript({ run: deps.run, claudeBin: deps.config.binaries.claude, input })
     const ownIds = new Set(collected.topics.map((topic) => topic.id))
     return { script, topicSummaries: Object.fromEntries(Object.entries(topicSummaries).filter(([id]) => ownIds.has(id))) }
   } catch (error) {
-    deps.log(`[daily] ${day}: claude falló (${messageOf(error)}), uso el texto por reglas`)
+    deps.log(`[daily] ${periodLabel(collected)}: claude falló (${messageOf(error)}), uso el texto por reglas`)
     return { script: rules, topicSummaries: {} }
   }
 }
 
-const buildDayFile = (
-  deps: DailyDeps,
-  collected: CollectedDay,
-  monday: MondayResult,
-  written: { script: DailyScript; topicSummaries: Record<string, string> },
-  now: Date,
-): DayFile => {
-  const { day, sessions, topics, github } = collected
+const buildPeriodFile = (deps: DailyDeps, collected: CollectedPeriod, monday: MondayResult, written: WrittenScript, now: Date): DayFile => {
+  const { kind, key, range, sessions, topics, github } = collected
+  const { schedule } = deps.config
   const fetchedAt = now.toISOString()
+  const isWindow = kind === 'ventana'
   return {
-    day,
+    day: key,
+    kind,
+    range,
+    dailyAt: isWindow ? range.end : dailyAtOn(schedule, targetDaily(schedule, now)),
     generatedAt: fetchedAt,
     workLabel: deps.config.workLabel,
     stats: computeStats(sessions, topics, { waitingReview: github.open.filter(isWaitingReview).length, mergedToday: github.mergedToday.length }),
     topics,
-    timeline: buildTimeline(
-      topics.filter((topic) => topic.isWork),
-      day,
-    ),
-    timelineAll: buildTimeline(topics, day),
+    strips: isWindow ? buildStrips(topics, range, (day) => dailyMinutesOn(schedule, day)) : [dayStrip(topics, key, range, dailyMinutesOn(schedule, key))],
     pullRequests: { open: github.open, mergedToday: github.mergedToday, fetchedAt, error: github.error },
     monday: { items: monday.items, boardUrl: monday.boardUrl, inProgressLabel: deps.config.monday.inProgressLabel, fetchedAt, error: monday.error },
     script: written.script,
@@ -162,37 +175,66 @@ const buildDayFile = (
   }
 }
 
+const windowsFor = async (deps: DailyDeps, now: Date, day: DayKey | undefined): Promise<DayKey[]> => {
+  const { schedule } = deps.config
+  if (day) return dailyWindow(schedule, day) ? [day] : []
+  const existing = (await readRecentWindowFiles(deps.home)).map(windowStatusOf)
+  return windowsToGenerate({ schedule, now, existing })
+}
+
+const periodsFor = (deps: DailyDeps, days: DayKey[], windows: DayKey[]): Period[] => [
+  ...days.map((key): Period => ({ kind: 'dia', key, range: dayRange(key) })),
+  ...windows.flatMap((key): Period[] => {
+    const range = dailyWindow(deps.config.schedule, key)
+    return range ? [{ kind: 'ventana', key, range }] : []
+  }),
+]
+
 export const runDaily = async (
   deps: DailyDeps,
   { day, noOpen = false, scheduled = false }: { day?: DayKey; noOpen?: boolean; scheduled?: boolean },
-): Promise<{ generated: DayKey[]; opened: string | null }> => {
+): Promise<{ generated: DayKey[]; windows: DayKey[]; opened: string | null }> => {
   const now = deps.now()
   const today = dayKeyOf(now)
+  const { schedule } = deps.config
   const state = await readState(deps.home)
   const days = day ? [day] : daysToGenerate({ today, lastCovered: state.lastCovered })
-  deps.log(`[daily] ${now.toISOString()}: genero ${days.join(', ')}`)
+  const windows = await windowsFor(deps, now, day)
+  deps.log(`[daily] ${now.toISOString()}: genero ${days.join(', ')} · ventanas ${windows.join(', ') || 'ninguna'}`)
 
   const monday = await fetchMonday(deps)
-  const collected = await Promise.all(days.map((key) => collectDay(deps, key)))
-  const topicsByDay = new Map(collected.map((item) => [item.day, item.topics]))
+  const collected = await Promise.all(periodsFor(deps, days, windows).map((period) => collectPeriod(deps, period)))
+  const topicsByDay = new Map(collected.filter((item) => item.kind === 'dia').map((item) => [item.key, item.topics]))
+  const written = await mapWithLimit(collected, MAX_PARALLEL_SCRIPTS, async (item) => ({
+    item,
+    written: await scriptFor(deps, item, topicsByDay, monday, now),
+  }))
 
   const results: { day: DayKey; ok: boolean }[] = []
-  for (const item of collected) {
-    const written = await scriptFor(deps, item, topicsByDay, monday, now)
-    await writeDayFile(deps.home, buildDayFile(deps, item, monday, written, now))
+  for (const { item, written: script } of written) {
+    const file = buildPeriodFile(deps, item, monday, script, now)
+    await (item.kind === 'ventana' ? writeWindowFile(deps.home, file) : writeDayFile(deps.home, file))
     const errors = [item.github.error, monday.error].filter((error): error is string => error !== null)
-    errors.forEach((error) => deps.log(`[daily] ${item.day}: ${error}`))
-    deps.log(`[daily] ${item.day}: ${item.topics.length} temas, texto ${written.script.source}`)
-    results.push({ day: item.day, ok: errors.length === 0 })
+    errors.forEach((error) => deps.log(`[daily] ${periodLabel(item)}: ${error}`))
+    deps.log(`[daily] ${periodLabel(item)}: ${item.topics.length} temas, texto ${script.script.source}`)
+    if (item.kind === 'dia') results.push({ day: item.key, ok: errors.length === 0 })
   }
 
   const lastCovered = day && state.lastCovered === null ? null : advanceCoverage(state.lastCovered, results)
   if (lastCovered !== state.lastCovered) await writeState(deps.home, { lastCovered })
 
-  const files = await readRecentDayFiles(deps.home)
-  const indexPath = await writeSite({ home: deps.home, distDir: deps.distDir, days: files, generatedAt: now.toISOString() })
-  if (noOpen || (scheduled && localHour(now) >= LATE_OPEN_HOUR)) return { generated: days, opened: null }
-  const url = `${pathToFileURL(indexPath).href}#/${landingDay(today, Object.fromEntries(files.map((file) => [file.day, file])))}`
+  const [dayFiles, windowFiles] = await Promise.all([readRecentDayFiles(deps.home), readRecentWindowFiles(deps.home)])
+  const indexPath = await writeSite({
+    home: deps.home,
+    distDir: deps.distDir,
+    days: dayFiles,
+    windows: windowFiles,
+    schedule,
+    repoDir: deps.repoDir,
+    generatedAt: now.toISOString(),
+  })
+  if (noOpen || (scheduled && isLateRun(schedule, now))) return { generated: days, windows, opened: null }
+  const url = pathToFileURL(indexPath).href
   await deps.open(url)
-  return { generated: days, opened: url }
+  return { generated: days, windows, opened: url }
 }

@@ -24,6 +24,7 @@ const runJob = async ({ day, noOpen, scheduled }: CliArgs): Promise<void> => {
       home,
       projectsDir: claudeProjectsDir(),
       distDir,
+      repoDir,
       now: () => new Date(),
       run,
       config,
@@ -40,7 +41,8 @@ const runJob = async ({ day, noOpen, scheduled }: CliArgs): Promise<void> => {
     },
     { day, noOpen, scheduled },
   )
-  console.log(`[daily] listo: ${result.generated.join(', ')}${result.opened ? ` · abierto ${result.opened}` : ''}`)
+  const windows = result.windows.length > 0 ? ` · ventanas: ${result.windows.join(', ')}` : ''
+  console.log(`[daily] listo: ${result.generated.join(', ')}${windows}${result.opened ? ` · abierto ${result.opened}` : ''}`)
 }
 
 const main = async (): Promise<void> => {

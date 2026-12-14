@@ -6,6 +6,9 @@ declare const styles: {
   readonly "eyebrow": string
   readonly "header": string
   readonly "navButton": string
+  readonly "periodOption": string
+  readonly "periodOptionActive": string
+  readonly "periodSwitch": string
   readonly "subtitle": string
   readonly "title": string
   readonly "titles": string

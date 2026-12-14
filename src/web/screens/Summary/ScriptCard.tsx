@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { DailyScript, DayKey } from '../../../domain/types'
+import type { DailyScript } from '../../../domain/types'
 import { textToScript } from '../../../domain/scriptText'
 import { useEditableScript } from '../../hooks/useEditableScript'
 import { useCopyToClipboard } from '../../hooks/useCopyToClipboard'
@@ -9,7 +9,7 @@ import ScriptBody from './ScriptBody'
 import styles from './ScriptCard.module.css'
 
 interface ScriptCardProps {
-  day: DayKey
+  storageKey: string
   script: DailyScript
 }
 
@@ -34,8 +34,8 @@ const ResetButton = ({ visible, onReset }: ResetButtonProps) => {
   )
 }
 
-const ScriptCard = ({ day, script }: ScriptCardProps) => {
-  const { text, isEdited, setText, reset } = useEditableScript(day, script)
+const ScriptCard = ({ storageKey, script }: ScriptCardProps) => {
+  const { text, isEdited, setText, reset } = useEditableScript(storageKey, script)
   const { copied, copy } = useCopyToClipboard()
   const [isEditing, setIsEditing] = useState(false)
   const sections = useMemo(() => textToScript(text), [text])

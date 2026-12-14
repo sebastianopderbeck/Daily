@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { DayKey } from '../../domain/types'
 import { parseHash, routeToHash, type Route } from '../../domain/navigation'
 
-const currentRoute = (defaultDay: DayKey): Route => parseHash(window.location.hash) ?? { day: defaultDay, view: 'resumen' }
+const currentRoute = (defaultRoute: Route): Route => parseHash(window.location.hash) ?? defaultRoute
 
-export const useHashRoute = (defaultDay: DayKey): [Route, (route: Route) => void] => {
-  const [route, setRoute] = useState<Route>(() => currentRoute(defaultDay))
+export const useHashRoute = (defaultRoute: Route): [Route, (route: Route) => void] => {
+  const [route, setRoute] = useState<Route>(() => currentRoute(defaultRoute))
 
   useEffect(() => {
-    const onHashChange = (): void => setRoute(currentRoute(defaultDay))
+    if (!parseHash(window.location.hash)) window.history.replaceState(null, '', routeToHash(defaultRoute))
+    const onHashChange = (): void => setRoute(currentRoute(defaultRoute))
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
-  }, [defaultDay])
+  }, [defaultRoute])
 
   const navigate = useCallback((next: Route): void => {
     window.location.hash = routeToHash(next)

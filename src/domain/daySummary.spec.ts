@@ -1,5 +1,5 @@
 import { dailyFootnote, daySubtitle, hiddenSessionsText, statTiles } from './daySummary'
-import { sampleDayFile, topic } from './__fixtures__/builders'
+import { at, sampleDayFile, sampleWindowFile, topic } from './__fixtures__/builders'
 
 describe('daySubtitle', () => {
   it('counts sessions and work repos', () => {
@@ -26,6 +26,17 @@ describe('statTiles', () => {
       ['Prompts', '6', '≈ 20 acciones de Claude'],
       ['PRs esperando review', '1', '0 mergeados ese día'],
     ])
+  })
+})
+
+describe('statTiles of a window', () => {
+  it('counts the merges since the previous daily', () => {
+    expect(statTiles(sampleWindowFile()).at(-1)?.detail).toBe('0 mergeados desde la daily anterior')
+  })
+
+  it('names the days of activity that spans several days', () => {
+    const stats = { ...sampleWindowFile().stats, first: at('13:59', '2026-12-12'), last: at('10:59', '2026-12-14') }
+    expect(statTiles(sampleWindowFile({ stats }))[1]?.detail).toBe('De Sáb 12 13:59 a Lun 14 10:59')
   })
 })
 

@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { commitsAt, sampleDayFile, topic } from '../../../domain/__fixtures__/builders'
+import { commitsAt, sampleDayFile, sampleWindowFile, topic } from '../../../domain/__fixtures__/builders'
 import TopicDetail from './TopicDetail'
 
 const file = sampleDayFile({
@@ -33,5 +33,16 @@ describe('TopicDetail', () => {
   it('explains a missing topic', () => {
     render(<TopicDetail file={file} topicId="nada" />)
     expect(screen.getByText('No encontré ese tema en este día')).toBeInTheDocument()
+  })
+
+  it('links back to the day summary', () => {
+    render(<TopicDetail file={file} topicId="t1" />)
+    expect(screen.getByRole('link', { name: 'Resumen del jueves 10' })).toHaveAttribute('href', '#/2026-12-10')
+  })
+
+  it('links back to the window summary', () => {
+    render(<TopicDetail file={sampleWindowFile()} topicId="acme-web-app--feat-x" />)
+    expect(screen.getByRole('link', { name: 'Resumen de la daily del lunes 14' })).toHaveAttribute('href', '#/ventana/2026-12-14')
+    expect(screen.getByText('Vie 11 dic · 16:02–17:25')).toBeInTheDocument()
   })
 })
