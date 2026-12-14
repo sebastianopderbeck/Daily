@@ -8,6 +8,9 @@
     "build": "bun run css-types && tsc --noEmit && vite build",
     "test": "vitest run",
     "typecheck": "bun run css-types && tsc --noEmit",
+    "daily": "bun run src/job/cli.ts",
+    "install-agent": "bun run src/job/cli.ts install-agent",
+    "uninstall-agent": "bun run src/job/cli.ts uninstall-agent",
     "css-types": "bun run scripts/cssModuleTypes.ts",
     "format": "prettier --write src scripts"
   },
