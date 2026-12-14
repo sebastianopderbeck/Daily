@@ -10,6 +10,8 @@ import { writeScript } from '../collectors/claudeScript'
 import { parseCliArgs, type CliArgs } from './args'
 import { runDaily } from './runDaily'
 import { installAgent, uninstallAgent } from './launchAgent'
+import { applySchedule, type ScheduleResult } from './schedule'
+import { formatSchedule } from '../domain/schedule'
 
 const repoDir = fileURLToPath(new URL('../..', import.meta.url))
 const distDir = fileURLToPath(new URL('../../dist', import.meta.url))
@@ -45,10 +47,21 @@ const runJob = async ({ day, noOpen, scheduled }: CliArgs): Promise<void> => {
   console.log(`[daily] listo: ${result.generated.join(', ')}${windows}${result.opened ? ` · abierto ${result.opened}` : ''}`)
 }
 
+const scheduleSummary = ({ schedule, changed, reloaded, siteUpdated }: ScheduleResult): string => {
+  const agent = reloaded ? ' · agente reprogramado' : ' · el agente no está instalado: corré bun run install-agent'
+  const site = siteUpdated ? ' · página actualizada' : ''
+  return `[daily] horario: ${formatSchedule(schedule)}${changed ? `${agent}${site}` : ''}`
+}
+
 const main = async (): Promise<void> => {
   const args = parseCliArgs(process.argv.slice(2))
   if (args.command === 'install-agent') {
     console.log(`[daily] agente instalado en ${await installAgent(nodeRunner, dailyHome(), repoDir)}`)
+    return
+  }
+  if (args.command === 'schedule') {
+    const result = await applySchedule({ run: nodeRunner, home: dailyHome(), repoDir, distDir, now: () => new Date() }, args.scheduleArgs)
+    console.log(scheduleSummary(result))
     return
   }
   if (args.command === 'uninstall-agent') {
