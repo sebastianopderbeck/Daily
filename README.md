@@ -4,14 +4,19 @@ Una página que te dice qué hiciste ayer con Claude Code, para tener listo lo q
 
 ![Resumen del día de Daily con datos de ejemplo](docs/screenshot.png)
 
-Todos los días hábiles a las 10:55 un agente de launchd:
+Cada día con daily, 5 minutos antes de la reunión, un agente de launchd:
 
-1. lee tus sesiones de Claude Code del día anterior (`~/.claude/projects`, las de la CLI y las de la extensión del IDE);
+1. lee tus sesiones de Claude Code del día anterior y de lo que pasó desde la daily anterior (`~/.claude/projects`, las de la CLI y las de la extensión del IDE);
 2. las agrupa por repo y rama, cruza cada rama con su PR en GitHub y cada PR con su item en Monday (por el link `[Finishes #ID]` del PR);
 3. le pide a `claude -p` un texto corto para la daily (Ayer, Hoy, Necesito) y, si falla, arma uno con reglas;
 4. escribe los datos en `~/.daily/` y abre `~/.daily/site/index.html` en el navegador.
 
-La página funciona sin servidor, desde `file://`. Tiene tres pantallas: el resumen del día, un modo daily para leer en la reunión (con cronómetro) y el detalle de cada tema.
+La página funciona sin servidor, desde `file://`. Tiene tres pantallas: el resumen, un modo daily para leer en la reunión (con cronómetro) y el detalle de cada tema.
+
+El resumen tiene dos vistas, y un switch "Día | Daily a daily" arriba pasa de una a la otra (la página recuerda la última que elegiste):
+
+- **Día**: lo que hiciste en un día calendario, de 00:00 a 23:59.
+- **Daily a daily**: todo lo que hiciste desde la daily anterior hasta esta (por ejemplo, del viernes a las 11:00 al lunes a las 11:00), que es justo lo que no contaste todavía. Tiene su propio texto para la daily y una franja de la línea de tiempo por cada día con trabajo. Las flechas ‹ › pasan de una daily a la otra.
 
 Nada de lo tuyo vive en el repo: config, datos, página generada y logs quedan en `~/.daily/`, y el token de Monday en el Llavero.
 
@@ -51,6 +56,7 @@ Nada de lo tuyo vive en el repo: config, datos, página generada y logs quedan e
    | `monday.boards[].assigneeColumnId` | El ID de la columna que dice a quién está asignado el item. Si es una columna de personas, se buscan los items donde estás vos. |
    | `monday.boards[].assigneeLabel` | Opcional. Si la asignación está en una columna de estado o de texto (por ejemplo una columna "Dev" con nombres), la etiqueta que te corresponde. |
    | `monday.inProgressLabel` | El estado que significa "lo estoy haciendo"; esos items salen en "Hoy". |
+   | `schedule` | Opcional. La hora de tu daily por día, de `lun` a `vie`, en formato `HH:MM` (hora de Argentina); `null` si ese día no hay daily. Sin este campo, de lunes a viernes a las 11:00. Si lo cambiás a mano, corré `bun run install-agent` para reprogramar el agente (o usá `bun run daily schedule`, que lo hace solo). |
 
    Para ver los IDs de las columnas, en el tablero abrí el menú de la columna → Settings → "Customize column"; el ID aparece al pie. También podés usar el [API playground](https://monday.com/developers/v2/try-it-yourself) con `query { boards(ids: <id>) { columns { id title type } } }`.
 
@@ -61,15 +67,30 @@ Nada de lo tuyo vive en el repo: config, datos, página generada y logs quedan e
    bun run install-agent
    ```
 
-   `install-agent` guarda en la config las rutas absolutas de `bun`, `gh`, `git` y `claude`, construye la página y registra el agente `com.sebastianopderbeck.daily` para que corra de lunes a viernes a las 10:55. Si la Mac estaba dormida, corre al despertarse; si eso pasa después de las 12, genera los datos pero no abre el navegador.
+   `install-agent` guarda en la config las rutas absolutas de `bun`, `gh`, `git` y `claude`, construye la página y registra el agente `com.sebastianopderbeck.daily` para que corra 5 minutos antes de cada daily (con el horario por defecto, de lunes a viernes a las 10:55). Si la Mac estaba dormida, corre al despertarse; si eso pasa más de una hora después de la daily, genera los datos pero no abre el navegador.
+
+## Cambiar el horario de la daily
+
+Si tu daily es a otra hora, o algún día no tenés:
+
+```sh
+bun run daily schedule lun=09:30 vie=no   # el lunes a las 9:30 y el viernes sin daily; el resto queda igual
+bun run daily schedule                    # muestra el horario actual
+```
+
+El comando guarda el horario en `~/.daily/config.json`, reprograma el agente y actualiza la página. Los días van de `lun` a `vie`; `no` quiere decir que ese día no hay daily.
+
+También lo podés armar desde la página: la card "Horario de la daily", al pie del resumen, te deja elegir la hora de cada día y te da el comando listo para copiar y pegar en la terminal.
 
 ## Uso a mano
 
 ```sh
 bun run daily                    # genera los días que falten hasta ayer y abre la página
 bun run daily --no-open          # igual, sin abrir el navegador
-bun run daily --day 2026-12-10   # regenera un día puntual
+bun run daily --day 2026-12-10   # regenera un día puntual y la ventana de la daily de ese día
 ```
+
+Cada corrida también arma la ventana "daily a daily" de la próxima daily y rehace hasta 4 ventanas anteriores que hayan quedado incompletas (por ejemplo, si la Mac estuvo apagada o GitHub no respondió).
 
 Los logs del agente quedan en `~/.daily/logs/daily.log`. Para correrlo ya mismo con launchd:
 
@@ -77,7 +98,17 @@ Los logs del agente quedan en `~/.daily/logs/daily.log`. Para correrlo ya mismo 
 launchctl kickstart gui/$(id -u)/com.sebastianopderbeck.daily
 ```
 
-En la página, "Editar" te deja corregir el texto antes de la daily (se guarda en el navegador, por día) y "Copiar" lo deja listo para pegar en Slack.
+En la página, "Editar" te deja corregir el texto antes de la daily (se guarda en el navegador, por día y por ventana) y "Copiar" lo deja listo para pegar en Slack.
+
+## Actualizar
+
+```sh
+git pull
+bun install
+bun run install-agent
+```
+
+`install-agent` vuelve a construir la página y reprograma el agente con tu horario.
 
 ## Desinstalar
 
