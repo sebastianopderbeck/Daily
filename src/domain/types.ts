@@ -1,0 +1,155 @@
+export type DayKey = string
+
+export interface TimeRange {
+  start: Date
+  end: Date
+}
+
+export interface SessionPrompt {
+  at: Date
+  text: string
+  branch: string | null
+}
+
+export interface BranchSlice {
+  branch: string | null
+  start: Date
+  end: Date
+  prompts: number
+  toolUses: number
+  intervals: TimeRange[]
+}
+
+export interface SessionDay {
+  sessionId: string
+  title: string | null
+  cwd: string | null
+  start: Date
+  end: Date
+  prompts: SessionPrompt[]
+  toolUses: number
+  slices: BranchSlice[]
+}
+
+export interface RepoRef {
+  owner: string
+  name: string
+  root: string | null
+  isWorktree: boolean
+}
+
+export interface Commit {
+  sha: string
+  at: Date
+  headline: string
+}
+
+export interface Topic {
+  id: string
+  repo: string
+  branch: string | null
+  name: string
+  isWork: boolean
+  start: Date
+  end: Date
+  activeMs: number
+  prompts: number
+  toolUses: number
+  sessionIds: string[]
+  promptSamples: string[]
+  commits: Commit[]
+  intervals: TimeRange[]
+}
+
+export type PullRequestState = 'OPEN' | 'MERGED' | 'CLOSED'
+
+export type ReviewDecision = 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED'
+
+export interface PullRequest {
+  repo: string
+  number: number
+  title: string
+  url: string
+  branch: string
+  isDraft: boolean
+  state: PullRequestState
+  reviewDecision: ReviewDecision | null
+  createdAt: Date
+  mergedAt: Date | null
+  changedFiles: number
+  additions: number
+  deletions: number
+  mondayItemId: string | null
+  commits: Commit[]
+}
+
+export interface MondayItem {
+  id: string
+  name: string
+  status: string
+  group: string
+  url: string
+}
+
+export interface DailyScript {
+  ayer: string[]
+  hoy: string[]
+  necesito: string[]
+  source: 'claude' | 'rules'
+}
+
+export interface DayStats {
+  sessions: number
+  worktreeSessions: number
+  activeMs: number
+  prompts: number
+  toolUses: number
+  first: Date | null
+  last: Date | null
+  waitingReview: number
+  mergedToday: number
+  hiddenSessions: number
+  hiddenRepos: string[]
+}
+
+export interface SourceStatus {
+  fetchedAt: string
+  error: string | null
+}
+
+export interface TimelineBar {
+  topicId: string
+  label: string
+  title: string
+  leftPct: number
+  widthPct: number
+  track: number
+}
+
+export interface TimelineLane {
+  repo: string
+  isWork: boolean
+  tracks: number
+  bars: TimelineBar[]
+}
+
+export interface Timeline {
+  startHour: number
+  endHour: number
+  dailyPct: number
+  lanes: TimelineLane[]
+}
+
+export interface DayFile {
+  day: DayKey
+  generatedAt: string
+  workLabel: string
+  stats: DayStats
+  topics: Topic[]
+  timeline: Timeline
+  timelineAll: Timeline
+  pullRequests: { open: PullRequest[]; mergedToday: PullRequest[] } & SourceStatus
+  monday: { items: MondayItem[]; boardUrl: string | null; inProgressLabel: string } & SourceStatus
+  script: DailyScript
+  topicSummaries: Record<string, string>
+}

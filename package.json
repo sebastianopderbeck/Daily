@@ -1,0 +1,33 @@
+{
+  "name": "daily",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "bun run css-types && tsc --noEmit",
+    "css-types": "bun run scripts/cssModuleTypes.ts",
+    "format": "prettier --write src scripts"
+  },
+  "dependencies": {
+    "@fontsource/dm-sans": "^5.3.1",
+    "@material-symbols/svg-300": "^0.51.0",
+    "clsx": "^2.1.1",
+    "react": "18",
+    "react-dom": "18"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/bun": "^1.4.5",
+    "@types/react": "18",
+    "@types/react-dom": "18",
+    "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^31.3.0",
+    "prettier": "^3.10.3",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3",
+    "vitest": "^5.1.2"
+  }
+}

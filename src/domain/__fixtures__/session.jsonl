@@ -1,0 +1,9 @@
+{"type":"user","timestamp":"2026-12-10T19:02:00.000Z","sessionId":"s1","cwd":"/w/web-app","gitBranch":"feat/modals","promptSource":"typed","message":{"role":"user","content":"migrá los modales"}}
+{"type":"assistant","timestamp":"2026-12-10T19:03:00.000Z","sessionId":"s1","cwd":"/w/web-app","gitBranch":"feat/modals","message":{"role":"assistant","content":[{"type":"text","text":"ok"},{"type":"tool_use","id":"a","name":"Read","input":{}},{"type":"tool_use","id":"b","name":"Edit","input":{}},{"type":"tool_use","id":"c","name":"Bash","input":{}}]}}
+{"type":"user","timestamp":"2026-12-10T19:04:00.000Z","sessionId":"s1","cwd":"/w/web-app","gitBranch":"feat/modals","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"a","content":"x"}]}}
+{"type":"user","timestamp":"2026-12-10T19:10:00.000Z","sessionId":"s1","cwd":"/w/web-app","gitBranch":"feat/modals","message":{"role":"user","content":"seguí con cupones"}}
+{"type":"user","timestamp":"2026-12-10T19:40:00.000Z","sessionId":"s1","cwd":"/w/web-app","gitBranch":"master","promptSource":"suggestion_accepted","message":{"role":"user","content":"abrí el PR"}}
+{"type":"user","timestamp":"2026-12-11T02:50:00.000Z","sessionId":"s1","cwd":"/w/web-app","gitBranch":"feat/modals","promptSource":"typed","message":{"role":"user","content":"último cambio"}}
+{"type":"user","timestamp":"2026-12-11T03:10:00.000Z","sessionId":"s1","cwd":"/w/web-app","gitBranch":"feat/modals","promptSource":"typed","message":{"role":"user","content":"arranco el día"}}
+{"type":"ai-title","aiTitle":"Migración de modales","sessionId":"s1"}
+{"type":"user","times
