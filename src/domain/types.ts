@@ -1,5 +1,11 @@
 export type DayKey = string
 
+export type ScheduleDay = 'lun' | 'mar' | 'mie' | 'jue' | 'vie'
+
+export type DailyTime = string
+
+export type DailySchedule = Record<ScheduleDay, DailyTime | null>
+
 export interface TimeRange {
   start: Date
   end: Date

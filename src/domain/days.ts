@@ -25,7 +25,7 @@ export const addDays = (day: DayKey, n: number): DayKey => {
   return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(shifted.getUTCDate())}`
 }
 
-const weekdayOf = (day: DayKey): number => {
+export const weekdayOf = (day: DayKey): number => {
   const [year, month, date] = parseDay(day)
   return new Date(Date.UTC(year, month - 1, date)).getUTCDay()
 }
