@@ -23,11 +23,14 @@ Nada de lo tuyo vive en el repo: config, datos, página generada y logs quedan e
 
 ## Instalación
 
-1. Guardá el token de Monday en el Llavero. El comando te lo pide sin mostrarlo:
+1. Guardá el token de Monday en el Llavero. El comando te lo pide sin mostrarlo y no lo deja en el historial:
 
    ```sh
-   security add-generic-password -s daily-monday -a "$USER" -w
+   printf "Token de Monday: "; stty -echo; IFS= read -r t; stty echo; echo
+   printf "add-generic-password -U -s daily-monday -a %s -w %s\n" "$USER" "$t" | security -i; unset t
    ```
+
+   No uses `security add-generic-password … -w` con el prompt interactivo: corta lo que pegás a 128 caracteres y los tokens de Monday son más largos.
 
 2. Copiá la configuración de ejemplo y completala:
 
