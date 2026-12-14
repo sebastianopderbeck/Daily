@@ -1,4 +1,4 @@
-import type { DayKey, MondayItem, PullRequest, Topic } from './types'
+import type { DayKey, MondayItem, PullRequest, TimeRange, Topic } from './types'
 import { addDays, dayKeyOf, isWeekend } from './days'
 import { formatLocalTime } from './timezone'
 import { prsWithoutItem } from './crossref'
@@ -15,8 +15,14 @@ export interface ScriptTopic {
   prs: string[]
 }
 
+export interface ScriptWindow {
+  desde: string
+  hasta: string
+}
+
 export interface ScriptInput {
   day: DayKey
+  ventana?: ScriptWindow
   topics: ScriptTopic[]
   openPrs: string[]
   mondayItems: { name: string; status: string }[]
@@ -55,6 +61,7 @@ export const buildScriptInput = ({
   openPrs,
   items,
   ruleNecesito,
+  ventana,
 }: {
   day: DayKey
   topics: Topic[]
@@ -62,8 +69,10 @@ export const buildScriptInput = ({
   openPrs: PullRequest[]
   items: MondayItem[]
   ruleNecesito: string[]
+  ventana?: TimeRange
 }): ScriptInput => ({
   day,
+  ...(ventana ? { ventana: { desde: stamp(ventana.start), hasta: stamp(ventana.end) } } : {}),
   topics: topics.map((topic) => ({
     id: topic.id,
     name: topic.name,

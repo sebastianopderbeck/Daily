@@ -94,7 +94,7 @@ const collectDay = async (deps: DailyDeps, day: DayKey): Promise<CollectedDay> =
 }
 
 const fetchGithub = async (deps: DailyDeps, day: DayKey): Promise<GithubResult> =>
-  deps.fetchPullRequests({ run: deps.run, ghBin: deps.config.binaries.gh, owners: deps.config.workOwners, day }).then(
+  deps.fetchPullRequests({ run: deps.run, ghBin: deps.config.binaries.gh, owners: deps.config.workOwners, range: dayRange(day) }).then(
     (result) => ({ ...result, error: null }),
     (error: unknown) => ({ open: [], mergedToday: [], error: messageOf(error) }),
   )

@@ -1,5 +1,6 @@
-import type { DayKey, PullRequest, PullRequestState, ReviewDecision } from '../domain/types'
+import type { PullRequest, PullRequestState, ReviewDecision, TimeRange } from '../domain/types'
 import { mondayItemIdFromBody } from '../domain/crossref'
+import { formatLocalIso } from '../domain/timezone'
 import type { Runner } from './run'
 
 interface PullRequestNode {
@@ -32,11 +33,14 @@ const QUERY = `query($open: String!, $merged: String!) {
   merged: search(query: $merged, type: ISSUE, first: 100) { nodes { ... on PullRequest { ${PR_FIELDS} } } }
 }`
 
-export const buildSearchQuery = (day: DayKey, owners: string[]): { open: string; merged: string } => {
+const SECOND_MS = 1000
+
+export const buildSearchQuery = ({ start, end }: TimeRange, owners: string[]): { open: string; merged: string } => {
   const orgs = owners.map((owner) => `org:${owner}`).join(' ')
+  const lastSecond = new Date(end.getTime() - SECOND_MS)
   return {
     open: `is:pr author:@me is:open ${orgs}`,
-    merged: `is:pr author:@me merged:${day}T00:00:00-03:00..${day}T23:59:59-03:00 ${orgs}`,
+    merged: `is:pr author:@me merged:${formatLocalIso(start)}..${formatLocalIso(lastSecond)} ${orgs}`,
   }
 }
 
@@ -64,14 +68,14 @@ export const fetchPullRequests = async ({
   run,
   ghBin,
   owners,
-  day,
+  range,
 }: {
   run: Runner
   ghBin: string
   owners: string[]
-  day: DayKey
+  range: TimeRange
 }): Promise<{ open: PullRequest[]; mergedToday: PullRequest[] }> => {
-  const search = buildSearchQuery(day, owners)
+  const search = buildSearchQuery(range, owners)
   const result = await run(ghBin, ['api', 'graphql', '-f', `query=${QUERY}`, '-f', `open=${search.open}`, '-f', `merged=${search.merged}`])
   if (result.code !== 0) throw new Error(result.stderr.trim() || `gh terminó con código ${result.code}`)
   const response = JSON.parse(result.stdout) as SearchResponse

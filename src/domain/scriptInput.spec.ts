@@ -65,6 +65,23 @@ describe('buildScriptInput', () => {
     })
   })
 
+  it('leaves the window out of a day', () => {
+    expect(input).not.toHaveProperty('ventana')
+  })
+
+  it('stamps the window', () => {
+    const windowInput = buildScriptInput({
+      day: '2026-12-14',
+      topics: [],
+      prsByTopic: new Map(),
+      openPrs: [],
+      items: [],
+      ruleNecesito: [],
+      ventana: { start: at('11:00', '2026-12-11'), end: at('11:00', '2026-12-14') },
+    })
+    expect(windowInput.ventana).toEqual({ desde: '2026-12-11 11:00', hasta: '2026-12-14 11:00' })
+  })
+
   it('adds the pull requests without a Monday item to what I need', () => {
     expect(input.ruleNecesito).toEqual(['#2214 toca 102 archivos', '#2215 no tiene item en Monday'])
   })

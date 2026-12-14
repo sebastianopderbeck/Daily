@@ -1,5 +1,5 @@
 import { CLAUDE_TIMEOUT_MS } from '../domain/thresholds'
-import { writeScript, type ScriptInput } from './claudeScript'
+import { instructionsFor, writeScript, type ScriptInput } from './claudeScript'
 import type { RunOptions, Runner } from './run'
 
 const input: ScriptInput = {
@@ -54,6 +54,25 @@ describe('writeScript', () => {
     expect(args[args.indexOf('--output-format') + 1]).toBe('json')
     expect(opts?.stdin).toContain('"Configuración de Tiendas"')
     expect(opts?.stdin).toContain('"necesito": hasta 4 viñetas')
+  })
+
+  it('asks for the day when there is no window', () => {
+    expect(instructionsFor(input)).toContain('ese día')
+    expect(instructionsFor(input)).toContain('"ayer": hasta 5 viñetas con lo que hice.')
+  })
+
+  it('asks for everything since the previous daily in a window', () => {
+    const text = instructionsFor({ ...input, ventana: { desde: '2026-12-11 11:00', hasta: '2026-12-14 11:00' } })
+    expect(text).toContain('desde la daily anterior ("ventana.desde") hasta esta ("ventana.hasta")')
+    expect(text).toContain('"ayer": hasta 5 viñetas con lo que hice desde la daily anterior.')
+    expect(text).not.toContain('ese día')
+  })
+
+  it('sends the instructions of the input', async () => {
+    const run = recordingRunner(success)
+    const windowInput = { ...input, ventana: { desde: '2026-12-11 11:00', hasta: '2026-12-14 11:00' } }
+    await writeScript({ run, claudeBin: 'claude', input: windowInput })
+    expect(run.calls[0]?.opts?.stdin?.startsWith(instructionsFor(windowInput))).toBe(true)
   })
 
   it('runs claude without MCP servers or slash commands, with a timeout', async () => {
