@@ -84,6 +84,8 @@ export const parseTranscriptLine = (line: string): TranscriptEvent | null => {
 
 const isTimed = (event: TranscriptEvent): event is TimedEvent => event.kind !== 'title'
 
+const isConversation = (event: TimedEvent): boolean => event.kind === 'prompt' || event.kind === 'assistant'
+
 const buildIntervals = (events: TimedEvent[]): TimeRange[] =>
   events.reduce<TimeRange[]>((intervals, event) => {
     const last = intervals.at(-1)
@@ -113,7 +115,7 @@ export const summarizeSessionDay = (events: TranscriptEvent[], range: TimeRange)
     .sort((a, b) => a.at.getTime() - b.at.getTime())
   const first = inRange[0]
   const last = inRange.at(-1)
-  if (!first || !last) return null
+  if (!first || !last || !inRange.some(isConversation)) return null
   const title = events.filter((event): event is TitleEvent => event.kind === 'title').at(-1)?.title ?? null
   const prompts: SessionPrompt[] = inRange
     .filter((event) => event.kind === 'prompt')

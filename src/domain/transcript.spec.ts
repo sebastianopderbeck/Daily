@@ -81,6 +81,15 @@ describe('summarizeSessionDay', () => {
     expect(summarizeSessionDay(events, dayRange('2026-12-11'))?.prompts).toHaveLength(1)
   })
 
+  it('ignores a day that only has bookkeeping or system records', () => {
+    const records = [
+      { type: 'pr-link', sessionId: 's9', timestamp: '2026-12-12T15:00:00.000Z', prNumber: 2214 },
+      { type: 'user', sessionId: 's9', timestamp: '2026-12-12T15:01:00.000Z', isMeta: true, message: { role: 'user', content: 'Caveat' } },
+    ]
+    const bookkeeping = records.map((record) => parseTranscriptLine(JSON.stringify(record))).filter((event): event is TranscriptEvent => event !== null)
+    expect(summarizeSessionDay(bookkeeping, dayRange('2026-12-12'))).toBeNull()
+  })
+
   it('returns null for a day without activity', () => {
     expect(summarizeSessionDay(events, dayRange('2026-12-12'))).toBeNull()
   })
