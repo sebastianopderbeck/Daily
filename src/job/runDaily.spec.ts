@@ -6,6 +6,7 @@ import type { DailyConfig } from '../collectors/config'
 import type { SessionFile } from '../collectors/sessions'
 import type { ScriptInput } from '../domain/scriptInput'
 import { dayKeyOf } from '../domain/days'
+import { DEFAULT_SCHEDULE } from '../domain/schedule'
 import { decodeDayFile } from '../domain/dayFileCodec'
 import { at, mondayItem, pr, session } from '../domain/__fixtures__/builders'
 import { OTHER_PROJECTS_LANE } from '../domain/timeline'
@@ -16,6 +17,7 @@ const config: DailyConfig = {
   workLabel: 'Acme',
   monday: { boards: [], inProgressLabel: 'En Desarrollo' },
   binaries: { bun: 'bun', gh: 'gh', git: 'git', claude: 'claude' },
+  schedule: DEFAULT_SCHEDULE,
 }
 
 const sliceOn = (day: DayKey, branch: string, from: string, to: string): BranchSlice => ({

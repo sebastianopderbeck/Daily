@@ -3,9 +3,20 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RunOptions, Runner } from '../collectors/run'
-import { AGENT_LABEL, buildPlist, installAgent, uninstallAgent } from './launchAgent'
+import type { DailyConfig } from '../collectors/config'
+import { DEFAULT_SCHEDULE, agentRunTimes } from '../domain/schedule'
+import { AGENT_LABEL, buildPlist, installAgent, reloadAgent, uninstallAgent } from './launchAgent'
 
-const params = { bunPath: '/opt/bin/bun', repoDir: '/w/Daily', logPath: '/u/.daily/logs/daily.log', pathEnv: '/opt/bin:/usr/bin:/bin', home: '/u' }
+const params = {
+  bunPath: '/opt/bin/bun',
+  repoDir: '/w/Daily',
+  logPath: '/u/.daily/logs/daily.log',
+  pathEnv: '/opt/bin:/usr/bin:/bin',
+  home: '/u',
+  runTimes: agentRunTimes(DEFAULT_SCHEDULE),
+}
+
+const ninethirty = { ...DEFAULT_SCHEDULE, lun: '09:30', vie: null }
 
 const recordingRunner = (): Runner & { calls: { cmd: string; args: string[]; opts?: RunOptions }[] } => {
   const calls: { cmd: string; args: string[]; opts?: RunOptions }[] = []
@@ -33,6 +44,15 @@ describe('buildPlist', () => {
     expect(plist).toContain('<integer>55</integer>')
   })
 
+  it('follows the schedule', () => {
+    const custom = buildPlist({ ...params, runTimes: agentRunTimes(ninethirty) })
+    expect(custom.match(/<key>Weekday<\/key>/g)).toHaveLength(4)
+    expect(custom).toContain(
+      '<key>Weekday</key>\n      <integer>1</integer>\n      <key>Hour</key>\n      <integer>9</integer>\n      <key>Minute</key>\n      <integer>25</integer>',
+    )
+    expect(custom).not.toContain('<key>Weekday</key>\n      <integer>5</integer>')
+  })
+
   it('marks the run as scheduled', () => {
     expect(plist).toContain('<string>/w/Daily/src/job/cli.ts</string>\n    <string>--scheduled</string>')
   })
@@ -44,6 +64,14 @@ describe('buildPlist', () => {
   it('escapes paths for XML', () => {
     expect(buildPlist({ ...params, repoDir: '/w/A&B' })).toContain('/w/A&amp;B')
   })
+})
+
+const configWith = (schedule: DailyConfig['schedule']): DailyConfig => ({
+  workOwners: ['Acme'],
+  workLabel: 'Acme',
+  monday: { boards: [], inProgressLabel: 'En Desarrollo' },
+  binaries: { bun: '/opt/bun/bin/bun', gh: '/opt/gh/bin/gh', git: '/opt/git/bin/git', claude: '/opt/claude/bin/claude' },
+  schedule,
 })
 
 describe('installAgent', () => {
@@ -67,6 +95,30 @@ describe('installAgent', () => {
     expect(readFileSync(plistPath, 'utf8')).toContain('/opt/bun/bin:/opt/gh/bin:/opt/git/bin:/opt/claude/bin:/usr/bin:/bin')
     const launchctl = run.calls.filter((call) => call.cmd === '/bin/launchctl').map((call) => call.args[0])
     expect(launchctl).toEqual(['bootout', 'bootstrap'])
+  })
+
+  it('installs the agent with the schedule of the config', async () => {
+    const { home, agentsDir, run } = setup()
+    const raw = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')) as Record<string, unknown>
+    writeFileSync(join(home, 'config.json'), JSON.stringify({ ...raw, schedule: ninethirty }))
+    const plistPath = await installAgent(run, home, '/w/Daily', agentsDir)
+    expect(readFileSync(plistPath, 'utf8').match(/<key>Weekday<\/key>/g)).toHaveLength(4)
+  })
+
+  it('reloadAgent does nothing when the agent is not installed', async () => {
+    const { home, agentsDir, run } = setup()
+    expect(await reloadAgent(run, configWith(DEFAULT_SCHEDULE), { home, repoDir: '/w/Daily', agentsDir })).toBe(false)
+    expect(run.calls).toEqual([])
+  })
+
+  it('reloadAgent rewrites and reloads an installed agent without building', async () => {
+    const { home, agentsDir, run } = setup()
+    const plistPath = await installAgent(run, home, '/w/Daily', agentsDir)
+    const reloadRun = recordingRunner()
+    expect(await reloadAgent(reloadRun, configWith(ninethirty), { home, repoDir: '/w/Daily', agentsDir })).toBe(true)
+    expect(readFileSync(plistPath, 'utf8')).toContain('<integer>25</integer>')
+    expect(readFileSync(plistPath, 'utf8')).toContain('<string>/opt/bun/bin/bun</string>')
+    expect(reloadRun.calls.map((call) => call.args[0])).toEqual(['bootout', 'bootstrap'])
   })
 
   it('removes the agent', async () => {
