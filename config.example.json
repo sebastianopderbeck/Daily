@@ -1,0 +1,15 @@
+{
+  "workOwners": ["MiOrganizacion"],
+  "workLabel": "Mi empresa",
+  "monday": {
+    "boards": [
+      {
+        "id": "1234567890",
+        "groupTitle": "Sprint actual",
+        "statusColumnId": "status",
+        "assigneeColumnId": "person"
+      }
+    ],
+    "inProgressLabel": "En Desarrollo"
+  }
+}
