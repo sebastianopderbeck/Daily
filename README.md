@@ -2,6 +2,8 @@
 
 Una página que te dice qué hiciste ayer con Claude Code, para tener listo lo que vas a contar en la daily.
 
+![Resumen del día de Daily con datos de ejemplo](docs/screenshot.png)
+
 Todos los días hábiles a las 10:55 un agente de launchd:
 
 1. lee tus sesiones de Claude Code del día anterior (`~/.claude/projects`, las de la CLI y las de la extensión del IDE);
