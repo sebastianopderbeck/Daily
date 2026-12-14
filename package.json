@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "vite",
+    "build": "bun run css-types && tsc --noEmit && vite build",
     "test": "vitest run",
     "typecheck": "bun run css-types && tsc --noEmit",
     "css-types": "bun run scripts/cssModuleTypes.ts",

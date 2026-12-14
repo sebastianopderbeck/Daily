@@ -1,0 +1,41 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.review {
+  background: var(--color-chip-review-bg);
+  color: var(--color-chip-review-ink);
+}
+
+.merged {
+  background: var(--color-chip-merged-bg);
+  color: var(--color-chip-merged-ink);
+}
+
+.progress {
+  background: var(--color-chip-progress-bg);
+  color: var(--color-chip-progress-ink);
+}
+
+.done {
+  background: var(--color-chip-done-bg);
+  color: var(--color-chip-done-ink);
+}
+
+.neutral {
+  background: var(--color-chip-neutral-bg);
+  color: var(--color-chip-neutral-ink);
+}
+
+.missing {
+  background: var(--color-chip-missing-bg);
+  color: var(--color-chip-missing-ink);
+}

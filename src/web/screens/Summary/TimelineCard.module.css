@@ -1,0 +1,153 @@
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--color-ink-soft);
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.scroller {
+  overflow-x: auto;
+}
+
+.chart {
+  min-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+}
+
+.laneLabel {
+  width: 150px;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-right: 8px;
+}
+
+.laneLabelMuted {
+  color: var(--color-muted);
+}
+
+.axis {
+  flex: 1;
+  position: relative;
+  height: 18px;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.tick {
+  position: absolute;
+  white-space: nowrap;
+}
+
+.tickDaily {
+  color: var(--color-blue);
+  font-weight: 600;
+}
+
+.tickLast {
+  transform: translateX(-100%);
+}
+
+.lane {
+  flex: 1;
+  position: relative;
+  background: var(--color-surface-subtle);
+  border-radius: 8px;
+}
+
+.dailyLine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed var(--color-blue);
+}
+
+.bar {
+  position: absolute;
+  height: 22px;
+  min-width: 4px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 22px;
+  padding: 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-surface);
+  text-decoration: none;
+}
+
+a.bar:hover {
+  color: var(--color-surface);
+  filter: brightness(0.9);
+}
+
+.blue {
+  background: var(--color-blue);
+}
+
+.violet {
+  background: var(--color-violet);
+}
+
+.lilac {
+  background: var(--color-lilac);
+}
+
+.other {
+  background: var(--color-other);
+}
+
+.empty {
+  margin: 0;
+  font-size: 15px;
+  color: var(--color-muted);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.footerText {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.toggle {
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--color-blue);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}

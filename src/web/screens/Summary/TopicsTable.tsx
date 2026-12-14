@@ -1,0 +1,91 @@
+import type { DayKey } from '../../../domain/types'
+import type { TopicMonday, TopicRow } from '../../../domain/topicRows'
+import { routeToHash } from '../../../domain/navigation'
+import Card from '../../components/Card/Card'
+import Chip from '../../components/Chip/Chip'
+import Icon from '../../components/Icon/Icon'
+import styles from './TopicsTable.module.css'
+
+interface TopicsTableProps {
+  day: DayKey
+  rows: TopicRow[]
+}
+
+interface MondayCellProps {
+  monday: TopicMonday
+}
+
+const MondayCell = ({ monday }: MondayCellProps) => {
+  if (monday.kind === 'none') return <span className={styles.muted}>—</span>
+  if (monday.kind === 'missing') {
+    return (
+      <Chip variant="missing">
+        <Icon name="link_off" size={14} />
+        Sin item
+      </Chip>
+    )
+  }
+  return (
+    <a href={monday.url} target="_blank" rel="noreferrer" className={styles.chipLink}>
+      <Chip variant={monday.variant}>{monday.label}</Chip>
+    </a>
+  )
+}
+
+const TopicsBody = ({ day, rows }: TopicsTableProps) => {
+  if (rows.length === 0) return <p className={styles.empty}>No hubo sesiones de trabajo este día</p>
+  return (
+    <div className={styles.scroller}>
+      <table className={styles.table}>
+        <thead>
+          <tr>
+            <th scope="col" className={styles.colTopic}>
+              Tema
+            </th>
+            <th scope="col">Horario</th>
+            <th scope="col" className={styles.numeric}>
+              Prompts
+            </th>
+            <th scope="col">PR</th>
+            <th scope="col">Monday</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id}>
+              <th scope="row" className={styles.topic}>
+                <a href={routeToHash({ day, view: 'tema', topicId: row.id })} className={styles.topicLink}>
+                  {row.name}
+                </a>
+                <div className={styles.branch}>{row.branch ? `${row.repoName} · ${row.branch}` : row.repoName}</div>
+              </th>
+              <td className={styles.time}>{row.timeRange}</td>
+              <td className={styles.numeric}>{row.prompts}</td>
+              <td>
+                <div className={styles.chips}>
+                  {row.prs.length === 0 && <Chip variant="neutral">Sin PR</Chip>}
+                  {row.prs.map((pr) => (
+                    <a key={pr.key} href={pr.url} target="_blank" rel="noreferrer" className={styles.chipLink}>
+                      <Chip variant={pr.variant}>{pr.label}</Chip>
+                    </a>
+                  ))}
+                </div>
+              </td>
+              <td>
+                <MondayCell monday={row.monday} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+const TopicsTable = ({ day, rows }: TopicsTableProps) => (
+  <Card title="Por tema" description="Cada rama cruzada con su PR en GitHub y su item en Monday." flush>
+    <TopicsBody day={day} rows={rows} />
+  </Card>
+)
+
+export default TopicsTable

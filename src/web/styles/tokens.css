@@ -1,0 +1,37 @@
+:root {
+  --color-blue: #0056d8;
+  --color-blue-hover: #003fa0;
+  --color-bg: #f1f2f6;
+  --color-ink: #0a1230;
+  --color-muted: #646464;
+  --color-ink-soft: #545454;
+  --color-border: #eaecf3;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f7f8fb;
+  --color-violet: #6f5fc9;
+  --color-lilac: #b79bd9;
+  --color-other: #b5b9ce;
+  --color-success: #12a66b;
+  --color-warning: #e7a52b;
+  --color-danger: #a32336;
+  --color-danger-ink: #6e1522;
+  --color-chip-review-bg: #fdf1dc;
+  --color-chip-review-ink: #7a4a00;
+  --color-chip-merged-bg: #eeebfa;
+  --color-chip-merged-ink: #4b3d9e;
+  --color-chip-progress-bg: #e6efff;
+  --color-chip-progress-ink: #003fa0;
+  --color-chip-done-bg: #e3f4ec;
+  --color-chip-done-ink: #0b6b45;
+  --color-chip-neutral-bg: #f0f0f0;
+  --color-chip-neutral-ink: #545454;
+  --color-chip-missing-bg: #fde8eb;
+  --color-chip-missing-ink: #a32336;
+  --color-daily-bg: #002e77;
+  --color-daily-label: #d8c8ec;
+  --color-daily-soft: #c3cfe8;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --shadow-sm: 0 2px 6px rgba(10, 18, 48, 0.06);
+  --font-body: 'DM Sans', system-ui, sans-serif;
+}
