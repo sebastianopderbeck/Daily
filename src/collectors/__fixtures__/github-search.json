@@ -1,0 +1,69 @@
+{
+  "data": {
+    "open": {
+      "nodes": [
+        {
+          "number": 2214,
+          "title": "Modales que faltaban con la design-kit",
+          "url": "https://github.com/acme/web-app/pull/2214",
+          "isDraft": false,
+          "state": "OPEN",
+          "reviewDecision": "REVIEW_REQUIRED",
+          "headRefName": "feat/modals-kit",
+          "createdAt": "2026-12-10T20:22:00Z",
+          "mergedAt": null,
+          "changedFiles": 102,
+          "additions": 6713,
+          "deletions": 2981,
+          "body": "Resumen\n\n[Finishes #123](https://x.monday.com/boards/1/pulses/123)",
+          "repository": {
+            "nameWithOwner": "acme/web-app"
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "oid": "aaa",
+                  "committedDate": "2026-12-10T19:51:00Z",
+                  "messageHeadline": "feat: modal de campañas"
+                }
+              },
+              {
+                "commit": {
+                  "oid": "bbb",
+                  "committedDate": "2026-12-10T20:09:00Z",
+                  "messageHeadline": "feat: modal de cupones"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "merged": {
+      "nodes": [
+        {
+          "number": 431,
+          "title": "Sidebar: barra de scroll superpuesta",
+          "url": "https://github.com/acme/design-kit/pull/431",
+          "isDraft": false,
+          "state": "MERGED",
+          "reviewDecision": null,
+          "headRefName": "fix/sidebar-overlay-scrollbar",
+          "createdAt": "2026-12-10T14:58:00Z",
+          "mergedAt": "2026-12-10T15:05:37Z",
+          "changedFiles": 6,
+          "additions": 120,
+          "deletions": 30,
+          "body": "",
+          "repository": {
+            "nameWithOwner": "acme/design-kit"
+          },
+          "commits": {
+            "nodes": []
+          }
+        }
+      ]
+    }
+  }
+}
