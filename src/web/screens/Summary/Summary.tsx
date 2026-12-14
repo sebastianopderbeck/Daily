@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import type { DayFile, DayKey, PeriodKind } from '../../../domain/types'
+import type { DailySchedule, DayFile, DayKey, PeriodKind } from '../../../domain/types'
 import type { Route } from '../../../domain/navigation'
 import { hiddenSessionsText, statTiles } from '../../../domain/daySummary'
 import { periodSubtitle, scriptStorageKey, timelineEmptyText, timelineTitle } from '../../../domain/periodLabels'
@@ -14,6 +14,7 @@ import SummaryHeader from './SummaryHeader'
 import ScriptCard from './ScriptCard'
 import StatTiles from './StatTiles'
 import TimelineCard from './TimelineCard'
+import ScheduleCard from './ScheduleCard'
 import TopicsTable from './TopicsTable'
 import PullRequestsPanel from './PullRequestsPanel'
 import MondayPanel from './MondayPanel'
@@ -25,9 +26,11 @@ interface SummaryProps {
   nextDay: DayKey | null
   onNavigate: (route: Route) => void
   onSwitchPeriod: (period: PeriodKind) => void
+  schedule: DailySchedule
+  repoDir: string | null
 }
 
-const Summary = ({ file, previousDay, nextDay, onNavigate, onSwitchPeriod }: SummaryProps) => {
+const Summary = ({ file, previousDay, nextDay, onNavigate, onSwitchPeriod, schedule, repoDir }: SummaryProps) => {
   const [showOthers, setShowOthers] = useState(false)
   const toggleOthers = useCallback(() => setShowOthers((value) => !value), [])
   const rows = useMemo(() => topicRows(file, showOthers), [file, showOthers])
@@ -70,6 +73,7 @@ const Summary = ({ file, previousDay, nextDay, onNavigate, onSwitchPeriod }: Sum
             <MondayPanel panel={monday} error={file.monday.error} />
           </div>
         </div>
+        <ScheduleCard schedule={schedule} repoDir={repoDir} />
         <footer className={styles.footer}>
           <Icon name="info" size={18} />
           {footer}

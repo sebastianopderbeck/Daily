@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { DayFile } from '../../../domain/types'
 import { dayRange } from '../../../domain/days'
+import { DEFAULT_SCHEDULE } from '../../../domain/schedule'
 import { dayStrip } from '../../../domain/timeline'
 import { sampleDayFile, topic } from '../../../domain/__fixtures__/builders'
 import Summary from './Summary'
@@ -20,7 +21,17 @@ const dayFile = (overrides: Partial<DayFile> = {}): DayFile =>
   })
 
 const renderSummary = (file: DayFile = dayFile()) =>
-  render(<Summary file={file} previousDay={null} nextDay={null} onNavigate={() => undefined} onSwitchPeriod={() => undefined} />)
+  render(
+    <Summary
+      file={file}
+      previousDay={null}
+      nextDay={null}
+      onNavigate={() => undefined}
+      onSwitchPeriod={() => undefined}
+      schedule={DEFAULT_SCHEDULE}
+      repoDir={null}
+    />,
+  )
 
 describe('Summary', () => {
   beforeEach(() => localStorage.clear())
@@ -43,6 +54,11 @@ describe('Summary', () => {
     renderSummary()
     await user.click(screen.getByRole('button', { name: 'Copiar' }))
     expect(await navigator.clipboard.readText()).toBe('Ayer\n- Migré los modales (#2214)\n\nHoy\n- Sigo con Tiendas')
+  })
+
+  it('shows the schedule card', () => {
+    renderSummary()
+    expect(screen.getByRole('heading', { name: 'Horario de la daily' })).toBeInTheDocument()
   })
 
   it('shows the GitHub error in its panel', () => {

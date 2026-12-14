@@ -18,7 +18,17 @@ const DailyApp = ({ daily }: DailyAppProps) => {
   if (!file) return <EmptyState message="No hay datos para ese día" />
   if (route.view === 'daily') return <DailyMode file={file} onBack={() => navigate({ period: file.kind, day: file.day, view: 'resumen' })} />
   if (route.view === 'tema') return <TopicDetail file={file} topicId={route.topicId} />
-  return <Summary file={file} previousDay={previous} nextDay={next} onNavigate={navigate} onSwitchPeriod={switchPeriod} />
+  return (
+    <Summary
+      file={file}
+      previousDay={previous}
+      nextDay={next}
+      onNavigate={navigate}
+      onSwitchPeriod={switchPeriod}
+      schedule={daily.schedule}
+      repoDir={daily.repoDir}
+    />
+  )
 }
 
 const App = () => {
