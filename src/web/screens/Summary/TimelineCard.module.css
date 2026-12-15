@@ -91,25 +91,62 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--color-surface);
+  color: var(--bar-ink, var(--color-surface));
   text-decoration: none;
 }
 
 a.bar:hover {
-  color: var(--color-surface);
+  color: var(--bar-ink, var(--color-surface));
   filter: brightness(0.9);
 }
 
-.blue {
+.progress {
   background: var(--color-blue);
 }
 
-.violet {
-  background: var(--color-violet);
+.review {
+  --bar-ink: var(--color-ink);
+  background: var(--color-review);
 }
 
-.lilac {
-  background: var(--color-lilac);
+.done {
+  background: var(--color-chip-done-ink);
+}
+
+.neutral {
+  background: var(--color-waiting);
+}
+
+.missing {
+  --bar-ink: var(--color-chip-missing-ink);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--color-chip-missing-bg) 0 6px,
+    color-mix(in oklab, var(--color-chip-missing-bg), var(--color-chip-missing-ink) 12%) 0 12px
+  );
+  box-shadow: inset 0 0 0 1px var(--color-chip-missing-ink);
+}
+
+.sinPr {
+  --bar-ink: var(--color-ink-soft);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-muted);
+}
+
+@media (forced-colors: active) {
+  .bar,
+  .swatch {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+
+  .missing {
+    outline-style: dashed;
+  }
+
+  .sinPr {
+    outline-style: dotted;
+  }
 }
 
 .other {

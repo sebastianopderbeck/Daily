@@ -4,14 +4,14 @@ import { addDays, dayKeyOf, dayRange } from './days'
 import { shortDayLabel } from './dayLabels'
 import { formatLocalTime } from './timezone'
 import { routeToHash } from './navigation'
+import { compareLegends, UNKNOWN_MARK, type StoryMark, type StoryTone } from './storyMarks'
 
 const MINUTE_MS = 60_000
 const MIN_LABEL_WIDTH_PCT = 8
-const WORK_TONES = ['blue', 'violet', 'lilac'] as const
 
 export const OTHER_PROJECTS_LANE = 'otros'
 
-export type LaneTone = (typeof WORK_TONES)[number] | 'other'
+export type BarTone = StoryTone | 'other'
 
 export interface AxisTick {
   hour: number
@@ -135,18 +135,12 @@ export const buildStrips = (topics: Topic[], range: TimeRange, dailyMinutesOf: (
 export const visibleStrips = (strips: DayStrip[], showOthers: boolean): VisibleStrip[] =>
   strips.map((strip) => ({ day: strip.day, timeline: showOthers ? strip.timelineAll : strip.timeline })).filter((strip) => strip.timeline.lanes.length > 0)
 
-export const workRepoOrder = (timelines: Timeline[]): string[] => [
-  ...new Set(timelines.flatMap((timeline) => timeline.lanes.filter((lane) => lane.isWork).map((lane) => lane.repo))),
-]
-
 export const axisTicks = ({ startHour, endHour, dailyMinutes }: Timeline): AxisTick[] =>
   Array.from({ length: endHour - startHour + 1 }, (_, offset) => {
     const hour = startHour + offset
     const isDaily = hour * 60 === dailyMinutes
     return { hour, label: isDaily ? `${hour} daily` : String(hour), leftPct: (offset / (endHour - startHour)) * 100, isDaily }
   })
-
-export const laneTone = (index: number, isWork: boolean): LaneTone => (isWork ? (WORK_TONES[index % WORK_TONES.length] ?? 'blue') : 'other')
 
 export const showsBarLabel = (bar: TimelineBar): boolean => bar.widthPct >= MIN_LABEL_WIDTH_PCT
 
@@ -162,37 +156,51 @@ export interface BarRow {
   leftPct: number
   widthPct: number
   topPx: number
+  tone: BarTone
+  legend: string | null
 }
 
 export interface LaneRow {
   key: string
   label: string
   isWork: boolean
-  tone: LaneTone
   heightPx: number
   bars: BarRow[]
 }
 
 const laneLabel = (lane: TimelineLane): string => (lane.isWork ? (lane.repo.split('/').at(-1) ?? lane.repo) : OTHER_PROJECTS_LABEL)
 
-const barRow = (bar: TimelineBar, lane: TimelineLane, period: PeriodKind, day: DayKey): BarRow => ({
-  key: `${bar.topicId}:${bar.leftPct}`,
-  href: lane.isWork ? routeToHash({ period, day, view: 'tema', topicId: bar.topicId }) : null,
+const otherBar = (bar: TimelineBar): Pick<BarRow, 'href' | 'title' | 'label' | 'tone' | 'legend'> => ({
+  href: null,
   title: bar.title,
   label: showsBarLabel(bar) ? bar.label : '',
+  tone: 'other',
+  legend: null,
+})
+
+const workBar = (bar: TimelineBar, period: PeriodKind, day: DayKey, mark: StoryMark): Pick<BarRow, 'href' | 'title' | 'label' | 'tone' | 'legend'> => ({
+  href: routeToHash({ period, day, view: 'tema', topicId: bar.topicId }),
+  title: `${bar.title}\n${mark.detail}`,
+  label: showsBarLabel(bar) ? (mark.storyName ?? bar.label) : '',
+  tone: mark.tone,
+  legend: mark.legend,
+})
+
+const barRow = (bar: TimelineBar, lane: TimelineLane, period: PeriodKind, day: DayKey, marks: Map<string, StoryMark>): BarRow => ({
+  key: `${bar.topicId}:${bar.leftPct}`,
   leftPct: bar.leftPct,
   widthPct: bar.widthPct,
   topPx: LANE_PADDING_PX + bar.track * TRACK_HEIGHT_PX,
+  ...(lane.isWork ? workBar(bar, period, day, marks.get(bar.topicId) ?? UNKNOWN_MARK) : otherBar(bar)),
 })
 
-export const laneRows = (timeline: Timeline, period: PeriodKind, day: DayKey, repoOrder: string[] = workRepoOrder([timeline])): LaneRow[] =>
+export const laneRows = (timeline: Timeline, period: PeriodKind, day: DayKey, marks: Map<string, StoryMark>): LaneRow[] =>
   timeline.lanes.map((lane) => ({
     key: lane.repo,
     label: laneLabel(lane),
     isWork: lane.isWork,
-    tone: laneTone(repoOrder.indexOf(lane.repo), lane.isWork),
     heightPx: lane.tracks * TRACK_HEIGHT_PX + LANE_PADDING_PX,
-    bars: lane.bars.map((bar) => barRow(bar, lane, period, day)),
+    bars: lane.bars.map((bar) => barRow(bar, lane, period, day, marks)),
   }))
 
 export const dailyLinePct = ({ startHour, endHour, dailyMinutes }: Timeline): number | null => {
@@ -209,19 +217,27 @@ export interface StripChart {
   dailyPct: number | null
 }
 
-export const stripCharts = (strips: DayStrip[], showOthers: boolean, period: PeriodKind, day: DayKey): StripChart[] => {
+export interface LegendEntry {
+  key: string
+  label: string
+  tone: StoryTone
+}
+
+export const stripCharts = (strips: DayStrip[], showOthers: boolean, period: PeriodKind, day: DayKey, marks: Map<string, StoryMark>): StripChart[] => {
   const shown = visibleStrips(strips, showOthers)
-  const order = workRepoOrder(shown.map((strip) => strip.timeline))
   return shown.map((strip) => ({
     key: strip.day,
     label: shown.length > 1 ? shortDayLabel(strip.day) : null,
     ticks: axisTicks(strip.timeline),
-    lanes: laneRows(strip.timeline, period, day, order),
+    lanes: laneRows(strip.timeline, period, day, marks),
     dailyPct: dailyLinePct(strip.timeline),
   }))
 }
 
-export const stripLegend = (charts: StripChart[]): LaneRow[] => {
-  const lanes = charts.flatMap((chart) => chart.lanes).filter((lane) => lane.isWork)
-  return lanes.filter((lane, position) => lanes.findIndex((other) => other.key === lane.key) === position)
+const legendEntry = ({ tone, legend }: BarRow): LegendEntry[] =>
+  tone === 'other' || legend === null ? [] : [{ key: `${tone}:${legend}`, label: legend, tone }]
+
+export const stripLegend = (charts: StripChart[]): LegendEntry[] => {
+  const entries = charts.flatMap((chart) => chart.lanes).flatMap((lane) => lane.bars.flatMap(legendEntry))
+  return [...new Map(entries.map((entry) => [entry.key, entry])).values()].sort(compareLegends)
 }
