@@ -1,4 +1,5 @@
 import type { NavigationDirection } from '../../domain/navigation'
+import { endEntrance } from './entrance'
 
 const isFocusLost = (active: Element | null): boolean => !active || active === document.body || !active.isConnected || active.matches(':disabled')
 
@@ -20,10 +21,6 @@ const passClicksThrough = (transition: ViewTransition): void => {
   const stop = (): void => root.removeEventListener('click', forward)
   root.addEventListener('click', forward)
   transition.finished.then(stop, stop)
-}
-
-export const endEntrance = (): void => {
-  delete document.documentElement.dataset.entrance
 }
 
 export const runViewTransition = (direction: NavigationDirection, update: () => void): void => {

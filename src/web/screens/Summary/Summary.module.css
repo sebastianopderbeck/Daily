@@ -51,35 +51,34 @@
 
 @media (prefers-reduced-motion: no-preference) {
   :global(html[data-entrance]) .content > * {
-    --paso-escalonado: 40ms;
-    animation: aparecer 300ms cubic-bezier(0.2, 0, 0, 1) both;
+    animation: aparecer 300ms cubic-bezier(0.2, 0, 0, 1) var(--retraso-entrada, 0ms) both;
+  }
+}
+
+@supports (animation-delay: calc(sibling-index() * 0.1s)) {
+  .content > * {
+    --retraso-entrada: calc((sibling-index() - 1) * 40ms);
+  }
+}
+
+@supports not (animation-delay: calc(sibling-index() * 0.1s)) {
+  .content > :nth-child(2) {
+    --retraso-entrada: 40ms;
   }
 
-  @supports (animation-delay: calc(sibling-index() * 0.1s)) {
-    :global(html[data-entrance]) .content > * {
-      animation-delay: calc((sibling-index() - 1) * var(--paso-escalonado));
-    }
+  .content > :nth-child(3) {
+    --retraso-entrada: 80ms;
   }
 
-  @supports not (animation-delay: calc(sibling-index() * 0.1s)) {
-    :global(html[data-entrance]) .content > :nth-child(2) {
-      animation-delay: 40ms;
-    }
+  .content > :nth-child(4) {
+    --retraso-entrada: 120ms;
+  }
 
-    :global(html[data-entrance]) .content > :nth-child(3) {
-      animation-delay: 80ms;
-    }
+  .content > :nth-child(5) {
+    --retraso-entrada: 160ms;
+  }
 
-    :global(html[data-entrance]) .content > :nth-child(4) {
-      animation-delay: 120ms;
-    }
-
-    :global(html[data-entrance]) .content > :nth-child(5) {
-      animation-delay: 160ms;
-    }
-
-    :global(html[data-entrance]) .content > :nth-child(n + 6) {
-      animation-delay: 200ms;
-    }
+  .content > :nth-child(n + 6) {
+    --retraso-entrada: 200ms;
   }
 }

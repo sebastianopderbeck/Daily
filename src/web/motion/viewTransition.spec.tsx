@@ -1,3 +1,4 @@
+import { endEntrance, startEntrance } from './entrance'
 import { runViewTransition } from './viewTransition'
 
 const withTransitionTypes = (): void => {
@@ -30,7 +31,7 @@ const buttonUnderPointer = () => {
 
 describe('runViewTransition', () => {
   afterEach(() => {
-    delete document.documentElement.dataset.entrance
+    endEntrance()
     Reflect.deleteProperty(document, 'startViewTransition')
     Reflect.deleteProperty(document, 'elementFromPoint')
     document.body.replaceChildren()
@@ -38,10 +39,10 @@ describe('runViewTransition', () => {
   })
 
   it('ends the entrance on the first navigation', () => {
-    document.documentElement.dataset.entrance = ''
+    startEntrance()
     const update = vi.fn()
     runViewTransition('adelante', update)
-    expect(document.documentElement.dataset.entrance).toBeUndefined()
+    expect(document.documentElement).not.toHaveAttribute('data-entrance')
     expect(update).toHaveBeenCalledTimes(1)
   })
 
