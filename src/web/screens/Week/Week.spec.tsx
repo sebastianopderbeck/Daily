@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { DayFile, DayKey, Topic } from '../../../domain/types'
-import { at, pr, sampleDayFile, topicOn } from '../../../domain/__fixtures__/builders'
+import type { DayFile, DayKey, Topic, WeekSnapshots } from '../../../domain/types'
+import { at, mondayItem, pr, sampleDayFile, topicOn } from '../../../domain/__fixtures__/builders'
 import { dailyPayload, installDaily, removeDaily } from '../../__fixtures__/daily'
 import { endEntrance } from '../../motion/entrance'
 import App from '../../App'
@@ -126,5 +126,22 @@ describe('Week', () => {
     render(<App />)
     expect(within(cardOf('Qué salió de ese tiempo')).getByText('No hubo sesiones de trabajo esta semana')).toBeInTheDocument()
     expect(within(cardOf('Qué salió de ese tiempo')).queryByRole('listitem')).not.toBeInTheDocument()
+  })
+
+  it('shows what moved in Monday from the snapshots of the week', () => {
+    const stores = mondayItem({ id: '7', name: 'Configuración de Tiendas', status: 'En Desarrollo' })
+    const snapshots: WeekSnapshots = {
+      week: '2026-12-07',
+      inicio: { takenAt: at('10:55', '2026-12-07'), items: [stores, mondayItem({ id: '8', name: 'Sidebar' })], linkedItems: [] },
+      cierre: { takenAt: at('18:00', '2026-12-11'), items: [{ ...stores, status: 'En Review' }, mondayItem({ id: '8', name: 'Sidebar' })], linkedItems: [] },
+    }
+    installDaily(dailyPayload([...week, nextMonday], undefined, [], { weeks: { '2026-12-07': snapshots } }))
+    render(<App />)
+    const card = cardOf('Monday: lo que se movió')
+    const move = within(card).getByRole('link', { name: 'Configuración de Tiendas' }).closest('li')
+    if (!move) throw new Error('Falta el movimiento')
+    expect(within(move).getByText('En Desarrollo')).toBeInTheDocument()
+    expect(within(move).getByText('En Review')).toBeInTheDocument()
+    expect(within(card).getByText('1 sin cambios en la semana')).toBeInTheDocument()
   })
 })
