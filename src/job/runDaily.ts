@@ -169,7 +169,15 @@ const buildPeriodFile = (deps: DailyDeps, collected: CollectedPeriod, monday: Mo
     topics,
     strips: isWindow ? buildStrips(topics, range, (day) => dailyMinutesOn(schedule, day)) : [dayStrip(topics, key, range, dailyMinutesOn(schedule, key))],
     pullRequests: { open: github.open, mergedToday: github.mergedToday, fetchedAt, error: github.error },
-    monday: { items: monday.items, boardUrl: monday.boardUrl, inProgressLabel: deps.config.monday.inProgressLabel, fetchedAt, error: monday.error },
+    monday: {
+      items: monday.items,
+      linkedItems: [],
+      linkedError: null,
+      boardUrl: monday.boardUrl,
+      inProgressLabel: deps.config.monday.inProgressLabel,
+      fetchedAt,
+      error: monday.error,
+    },
     script: written.script,
     topicSummaries: written.topicSummaries,
   }

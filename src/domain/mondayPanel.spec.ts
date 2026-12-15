@@ -9,6 +9,8 @@ const file = sampleDayFile({
       mondayItem({ id: '3', name: 'Walmart', status: 'Por hacer' }),
       mondayItem({ id: '4', name: 'Modales', status: 'Listo' }),
     ],
+    linkedItems: [],
+    linkedError: null,
     boardUrl: 'https://x.monday.com/boards/1',
     inProgressLabel: 'En Desarrollo',
     fetchedAt: '',

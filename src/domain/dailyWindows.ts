@@ -27,7 +27,7 @@ export const windowStatusOf = (file: DayFile): WindowStatus => ({
   day: file.day,
   end: file.range.end,
   generatedAt: new Date(file.generatedAt),
-  hasErrors: file.pullRequests.error !== null || file.monday.error !== null,
+  hasErrors: file.pullRequests.error !== null || file.monday.error !== null || file.monday.linkedError !== null,
 })
 
 const isComplete = (status: WindowStatus | undefined): boolean =>

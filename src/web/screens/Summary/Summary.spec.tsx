@@ -67,7 +67,11 @@ describe('Summary', () => {
   })
 
   it('shows the Monday error in its panel', () => {
-    renderSummary(dayFile({ monday: { items: [], boardUrl: null, inProgressLabel: 'En Desarrollo', fetchedAt: '', error: 'Falta el token' } }))
+    renderSummary(
+      dayFile({
+        monday: { items: [], linkedItems: [], linkedError: null, boardUrl: null, inProgressLabel: 'En Desarrollo', fetchedAt: '', error: 'Falta el token' },
+      }),
+    )
     expect(screen.getByText('Monday no respondió: Falta el token')).toBeInTheDocument()
   })
 

@@ -61,7 +61,7 @@ describe('topicMonday', () => {
     const item = mondayItem({ id: '7', status: 'En review' })
     const file = sampleDayFile({
       pullRequests: { open: [pr({ mondayItemId: '7' })], mergedToday: [], fetchedAt: '', error: null },
-      monday: { items: [item], boardUrl: null, inProgressLabel: 'En Desarrollo', fetchedAt: '', error: null },
+      monday: { items: [item], linkedItems: [], linkedError: null, boardUrl: null, inProgressLabel: 'En Desarrollo', fetchedAt: '', error: null },
     })
     expect(topicMonday(file, topic({ start: '16:02', end: '17:25' }))).toBe(item)
     expect(topicMonday(file, topic({ start: '16:02', end: '17:25', branch: 'feat/otra' }))).toBeNull()

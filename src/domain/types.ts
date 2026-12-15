@@ -165,7 +165,7 @@ export interface DayFile {
   topics: Topic[]
   strips: DayStrip[]
   pullRequests: { open: PullRequest[]; mergedToday: PullRequest[] } & SourceStatus
-  monday: { items: MondayItem[]; boardUrl: string | null; inProgressLabel: string } & SourceStatus
+  monday: { items: MondayItem[]; linkedItems: MondayItem[]; linkedError: string | null; boardUrl: string | null; inProgressLabel: string } & SourceStatus
   script: DailyScript
   topicSummaries: Record<string, string>
 }

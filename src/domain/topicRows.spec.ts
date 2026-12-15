@@ -14,7 +14,15 @@ const file = sampleDayFile({
     fetchedAt: '',
     error: null,
   },
-  monday: { items: [mondayItem({ id: '1', status: 'En review' })], boardUrl: null, inProgressLabel: 'En Desarrollo', fetchedAt: '', error: null },
+  monday: {
+    items: [mondayItem({ id: '1', status: 'En review' })],
+    linkedItems: [],
+    linkedError: null,
+    boardUrl: null,
+    inProgressLabel: 'En Desarrollo',
+    fetchedAt: '',
+    error: null,
+  },
 })
 
 describe('topicRows', () => {

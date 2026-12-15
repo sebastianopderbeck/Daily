@@ -81,6 +81,11 @@ describe('windowStatusOf', () => {
     })
   })
 
+  it('marks a window to redo when the linked stories failed', () => {
+    const file = sampleWindowFile({ monday: { ...sampleWindowFile().monday, linkedError: 'Monday: timeout' } })
+    expect(windowStatusOf(file).hasErrors).toBe(true)
+  })
+
   it('flags a window whose GitHub or Monday failed', () => {
     const failed = sampleWindowFile({ monday: { ...sampleWindowFile().monday, error: 'Falta el token' } })
     expect(windowStatusOf(failed).hasErrors).toBe(true)
