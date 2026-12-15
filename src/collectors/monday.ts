@@ -57,8 +57,8 @@ const ITEMS_QUERY = `query ($ids: [ID!], $groupIds: [String], $columns: [String!
   }
 }`
 
-const LINKED_ITEMS_QUERY = `query ($ids: [ID!], $columns: [String!]) {
-  items(ids: $ids) { id name board { id } group { title } column_values(ids: $columns) { id text } }
+const LINKED_ITEMS_QUERY = `query ($ids: [ID!], $columns: [String!], $limit: Int, $activeOnly: Boolean) {
+  items(ids: $ids, limit: $limit, exclude_nonactive: $activeOnly) { id name board { id } group { title } column_values(ids: $columns) { id text } }
 }`
 
 export const readMondayToken = async (run: Runner): Promise<string> => {
@@ -156,7 +156,9 @@ export const fetchMondayItemsByIds = async ({
   const statusColumns = new Map(boards.map((board) => [board.id, board.statusColumnId]))
   const columns = [...new Set(statusColumns.values())]
   const pages = await Promise.all(
-    chunksOf(ids).map((page) => query<{ items: MondayLinkedItem[] }>(fetchImpl, token, LINKED_ITEMS_QUERY, { ids: page, columns })),
+    chunksOf(ids).map((page) =>
+      query<{ items: MondayLinkedItem[] }>(fetchImpl, token, LINKED_ITEMS_QUERY, { ids: page, columns, limit: page.length, activeOnly: true }),
+    ),
   )
   return pages.flatMap(({ items }) =>
     items.map((item) => {

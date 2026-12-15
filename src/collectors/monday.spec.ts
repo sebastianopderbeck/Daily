@@ -109,7 +109,13 @@ describe('fetchMondayItems', () => {
 interface LinkedRequest {
   ids: string[]
   columns: string[]
+  limit?: number
+  activeOnly?: boolean
 }
+
+const MONDAY_DEFAULT_LIMIT = 25
+
+const DELETED_ID = '66'
 
 const linkedItem = (id: string, boardId: string, statusText: string) => ({
   id,
@@ -124,7 +130,11 @@ const linkedFetch = (requests: LinkedRequest[] = [], onItems?: unknown): typeof 
     const body = JSON.parse(String(init?.body ?? '{}')) as { query: string; variables: LinkedRequest }
     if (body.query.includes('me {')) return new Response(JSON.stringify({ data: { me: { id: 7, account: { slug: 'acme' } } } }), { status: 200 })
     requests.push(body.variables)
-    const items = body.variables.ids.map((id) => linkedItem(id, id === '88' ? '900' : '427', 'Code Review'))
+    const { ids, limit = MONDAY_DEFAULT_LIMIT, activeOnly = false } = body.variables
+    const items = ids
+      .filter((id) => !activeOnly || id !== DELETED_ID)
+      .slice(0, limit)
+      .map((id) => linkedItem(id, id === '88' ? '900' : '427', 'Code Review'))
     return new Response(JSON.stringify(onItems ?? { data: { items } }), { status: 200 })
   }) as typeof fetch
 
@@ -133,7 +143,7 @@ describe('fetchMondayItemsByIds', () => {
     const requests: LinkedRequest[] = []
     const items = await fetchMondayItemsByIds({ token: 't', boards: [peopleBoard], ids: ['77'], fetchImpl: linkedFetch(requests) })
     expect(items).toEqual([{ id: '77', name: 'Story 77', status: 'Code Review', group: 'Sprint 12', url: 'https://acme.monday.com/boards/427/pulses/77' }])
-    expect(requests).toEqual([{ ids: ['77'], columns: ['status'] }])
+    expect(requests).toEqual([{ ids: ['77'], columns: ['status'], limit: 1, activeOnly: true }])
   })
 
   it('leaves the status empty on a board that is not configured', async () => {
@@ -147,6 +157,17 @@ describe('fetchMondayItemsByIds', () => {
     const items = await fetchMondayItemsByIds({ token: 't', boards: [peopleBoard], ids, fetchImpl: linkedFetch(requests) })
     expect(requests.map((request) => request.ids.length)).toEqual([100, 50])
     expect(items).toHaveLength(150)
+  })
+
+  it('gets every story of a request, past the default page of 25', async () => {
+    const ids = Array.from({ length: 30 }, (_, index) => String(2000 + index))
+    const items = await fetchMondayItemsByIds({ token: 't', boards: [peopleBoard], ids, fetchImpl: linkedFetch() })
+    expect(items).toHaveLength(30)
+  })
+
+  it('leaves out the stories that were deleted', async () => {
+    const items = await fetchMondayItemsByIds({ token: 't', boards: [peopleBoard], ids: ['77', DELETED_ID], fetchImpl: linkedFetch() })
+    expect(items.map((item) => item.id)).toEqual(['77'])
   })
 
   it('does not call Monday without ids', async () => {
