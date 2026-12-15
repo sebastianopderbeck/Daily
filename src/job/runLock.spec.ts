@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { withRunLock } from './runLock'
@@ -114,5 +114,22 @@ describe('withRunLock', () => {
     await writeFile(lockPath, '12345')
     await expect(withRunLock(home, async () => 'never', { isAlive: (pid) => pid === 12345, timeoutMs: 30, pollMs: 5 })).rejects.toThrow(TIMEOUT_MESSAGE)
     expect(await readdir(home)).toEqual(['run.lock'])
+  })
+
+  it('takes over a lock written before the system booted even if its pid is alive again', async () => {
+    await writeFile(lockPath, '12345')
+    const beforeBoot = new Date(Date.now() - 3_600_000)
+    await utimes(lockPath, beforeBoot, beforeBoot)
+    const result = await withRunLock(home, async () => 'ok', { isAlive: () => true, bootedAt: () => Date.now() - 60_000, timeoutMs: 50, pollMs: 5 })
+    expect(result).toBe('ok')
+    expect(await readdir(home)).toEqual([])
+  })
+
+  it('waits for a live lock written after the system booted', async () => {
+    await writeFile(lockPath, '12345')
+    await expect(
+      withRunLock(home, async () => 'never', { isAlive: () => true, bootedAt: () => Date.now() - 60_000, timeoutMs: 30, pollMs: 5 }),
+    ).rejects.toThrow(TIMEOUT_MESSAGE)
+    expect(await readFile(lockPath, 'utf8')).toBe('12345')
   })
 })
