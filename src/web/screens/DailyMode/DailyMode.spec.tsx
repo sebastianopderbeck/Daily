@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { sampleDayFile } from '../../../domain/__fixtures__/builders'
+import { sampleDayFile, sampleWindowFile } from '../../../domain/__fixtures__/builders'
 import DailyMode from './DailyMode'
 
 describe('DailyMode', () => {
@@ -45,5 +45,15 @@ describe('DailyMode', () => {
     expect(screen.getByText('Migré los modales')).toBeInTheDocument()
     expect(screen.getByText('Sigo con Tiendas')).toBeInTheDocument()
     expect(screen.getByText('Nada para destacar')).toBeInTheDocument()
+  })
+
+  it('reads the window text and its own edits', () => {
+    localStorage.setItem('daily:script:2026-12-14', 'Ayer\n- Lo del día')
+    localStorage.setItem('daily:script:ventana:2026-12-14', 'Ayer\n- Lo de la ventana')
+    render(<DailyMode file={sampleWindowFile()} onBack={() => undefined} />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Qué hice desde el viernes' })).toBeInTheDocument()
+    expect(screen.getByText('Lo de la ventana')).toBeInTheDocument()
+    expect(screen.queryByText('Lo del día')).not.toBeInTheDocument()
+    expect(screen.getByText('Tu turno · lunes 14, 11:00')).toBeInTheDocument()
   })
 })

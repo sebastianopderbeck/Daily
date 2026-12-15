@@ -39,18 +39,25 @@ const SCHEMA = JSON.stringify({
   },
 })
 
-const INSTRUCTIONS = [
-  'Armá el guion de mi daily de mañana a partir del JSON de abajo, que resume lo que hice con Claude Code ese día.',
-  'Reglas:',
-  '- Escribí en primera persona y en español rioplatense, una línea por viñeta.',
-  '- "ayer": hasta 5 viñetas con lo que hice.',
-  '- Usá solo hechos presentes en la entrada. Citá el número de PR (#1234) cuando exista. No inventes nada.',
-  '- "hoy": sale de los items de Monday en desarrollo y de los PRs en borrador.',
-  '- "necesito": hasta 4 viñetas que parten de "ruleNecesito". Agrupá los PRs parecidos y priorizá los de los temas del día. Podés reformularlo, pero no agregues pedidos nuevos.',
-  '- "resumenPorTema": para cada tema, por su "id", un resumen de 1 o 2 oraciones de lo que se hizo.',
-  '',
-  'Entrada:',
-].join('\n')
+const DAY_INTRO = 'Armá el guion de mi daily de mañana a partir del JSON de abajo, que resume lo que hice con Claude Code ese día.'
+const WINDOW_INTRO =
+  'Armá el guion de mi daily a partir del JSON de abajo, que resume lo que hice con Claude Code desde la daily anterior ("ventana.desde") hasta esta ("ventana.hasta").'
+const DAY_AYER = '- "ayer": hasta 5 viñetas con lo que hice.'
+const WINDOW_AYER = '- "ayer": hasta 5 viñetas con lo que hice desde la daily anterior.'
+
+export const instructionsFor = (input: ScriptInput): string =>
+  [
+    input.ventana ? WINDOW_INTRO : DAY_INTRO,
+    'Reglas:',
+    '- Escribí en primera persona y en español rioplatense, una línea por viñeta.',
+    input.ventana ? WINDOW_AYER : DAY_AYER,
+    '- Usá solo hechos presentes en la entrada. Citá el número de PR (#1234) cuando exista. No inventes nada.',
+    '- "hoy": sale de los items de Monday en desarrollo y de los PRs en borrador.',
+    '- "necesito": hasta 4 viñetas que parten de "ruleNecesito". Agrupá los PRs parecidos y priorizá los de los temas del día. Podés reformularlo, pero no agregues pedidos nuevos.',
+    '- "resumenPorTema": para cada tema, por su "id", un resumen de 1 o 2 oraciones de lo que se hizo.',
+    '',
+    'Entrada:',
+  ].join('\n')
 
 const isStructuredScript = (value: unknown): value is StructuredScript => {
   if (typeof value !== 'object' || value === null) return false
@@ -83,7 +90,7 @@ export const writeScript = async ({
       '--json-schema',
       SCHEMA,
     ],
-    { stdin: `${INSTRUCTIONS}\n${JSON.stringify(input, null, 2)}\n`, timeoutMs: CLAUDE_TIMEOUT_MS },
+    { stdin: `${instructionsFor(input)}\n${JSON.stringify(input, null, 2)}\n`, timeoutMs: CLAUDE_TIMEOUT_MS },
   )
   if (result.code !== 0) throw new Error(result.stderr.trim() || `claude terminó con código ${result.code}`)
   const output = JSON.parse(result.stdout) as ClaudeJsonOutput

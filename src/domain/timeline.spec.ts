@@ -1,13 +1,37 @@
-import { OTHER_PROJECTS_LANE, axisTicks, buildTimeline, dailyLinePct, laneRows, laneTone, showsBarLabel } from './timeline'
-import { topic } from './__fixtures__/builders'
+import type { DayKey, Topic } from './types'
+import { dayRange } from './days'
+import {
+  OTHER_PROJECTS_LANE,
+  axisTicks,
+  buildStrips,
+  buildTimeline,
+  dailyLinePct,
+  laneRows,
+  laneTone,
+  showsBarLabel,
+  stripCharts,
+  stripLegend,
+  visibleStrips,
+  workRepoOrder,
+} from './timeline'
+import { at, topic } from './__fixtures__/builders'
+
+const fullDay = { bounds: dayRange('2026-12-10'), dailyMinutes: 660 }
+
+const onDay = (base: Topic, day: DayKey, from: string, to: string): Topic => ({
+  ...base,
+  start: at(from, day),
+  end: at(to, day),
+  intervals: [{ start: at(from, day), end: at(to, day) }],
+})
 
 describe('buildTimeline', () => {
-  const timeline = buildTimeline([topic({ start: '16:02', end: '17:25' })], '2026-12-10')
+  const timeline = buildTimeline([topic({ start: '16:02', end: '17:25' })], '2026-12-10', fullDay)
 
   it('spans 8 to 20 by default with the daily at 25%', () => {
     expect(timeline.startHour).toBe(8)
     expect(timeline.endHour).toBe(20)
-    expect(timeline.dailyPct).toBe(25)
+    expect(dailyLinePct(timeline)).toBe(25)
   })
 
   it('places a bar by its local time', () => {
@@ -16,13 +40,60 @@ describe('buildTimeline', () => {
   })
 
   it('extends the axis for early work', () => {
-    expect(buildTimeline([topic({ start: '07:30', end: '08:10' })], '2026-12-10').startHour).toBe(7)
+    expect(buildTimeline([topic({ start: '07:30', end: '08:10' })], '2026-12-10', fullDay).startHour).toBe(7)
+  })
+
+  it('clips a strip that starts at a late daily', () => {
+    const late = buildTimeline([topic({ start: '21:30', end: '22:40' })], '2026-12-10', {
+      bounds: { start: at('21:00'), end: dayRange('2026-12-10').end },
+      dailyMinutes: 1260,
+    })
+    expect([late.startHour, late.endHour]).toEqual([21, 23])
+    expect(late.lanes[0]?.bars[0]?.leftPct).toBeGreaterThanOrEqual(0)
+    expect(dailyLinePct(late)).toBe(0)
+  })
+
+  it('clips a strip that ends at an early daily', () => {
+    const early = buildTimeline([topic({ start: '06:00', end: '08:30' })], '2026-12-10', {
+      bounds: { start: dayRange('2026-12-10').start, end: at('07:30') },
+      dailyMinutes: 450,
+    })
+    expect([early.startHour, early.endHour]).toEqual([6, 8])
+    expect(early.lanes[0]?.bars[0]?.title).toBe('Tema · 06:00–07:30')
+  })
+
+  it('stretches the axis to show a daily outside 8 to 20', () => {
+    const early = buildTimeline([topic({ start: '16:02', end: '17:25' })], '2026-12-10', { ...fullDay, dailyMinutes: 450 })
+    const late = buildTimeline([topic({ start: '16:02', end: '17:25' })], '2026-12-10', { ...fullDay, dailyMinutes: 1260 })
+    expect(early.startHour).toBe(7)
+    expect(dailyLinePct(early)).not.toBeNull()
+    expect(late.endHour).toBe(21)
+    expect(dailyLinePct(late)).not.toBeNull()
+  })
+
+  it('shows the daily mark on the first and last strip of a window with an early or late daily', () => {
+    const work = topic({ start: '16:02', end: '17:25' })
+    const startsAtEarlyDaily = buildTimeline([work], '2026-12-10', { bounds: { start: at('07:30'), end: dayRange('2026-12-10').end }, dailyMinutes: 450 })
+    const endsAtLateDaily = buildTimeline([work], '2026-12-10', { bounds: { start: dayRange('2026-12-10').start, end: at('21:00') }, dailyMinutes: 1260 })
+    expect(dailyLinePct(startsAtEarlyDaily)).not.toBeNull()
+    expect(dailyLinePct(endsAtLateDaily)).not.toBeNull()
+  })
+
+  it('does not mark a daily that is not on the hour', () => {
+    const half = buildTimeline([topic({ start: '16:02', end: '17:25' })], '2026-12-10', { ...fullDay, dailyMinutes: 570 })
+    expect(axisTicks(half).some((tick) => tick.isDaily)).toBe(false)
+    expect(dailyLinePct(half)).toBeCloseTo(12.5, 5)
+  })
+
+  it('has no daily line on a day without daily', () => {
+    expect(dailyLinePct(buildTimeline([], '2026-12-12', { bounds: dayRange('2026-12-12'), dailyMinutes: null }))).toBeNull()
   })
 
   it('puts overlapping topics of the same repo on separate tracks', () => {
     const lanes = buildTimeline(
       [topic({ start: '14:16', end: '15:08', id: 'a', branch: 'feat/a' }), topic({ start: '14:18', end: '15:23', id: 'b', branch: 'feat/b' })],
       '2026-12-10',
+      fullDay,
     ).lanes
     expect(lanes).toHaveLength(1)
     expect(lanes[0]?.tracks).toBe(2)
@@ -37,6 +108,7 @@ describe('buildTimeline', () => {
         topic({ start: '16:00', end: '17:00' }),
       ],
       '2026-12-10',
+      fullDay,
     ).lanes
     expect(lanes.map((lane) => [lane.repo, lane.isWork, lane.tracks])).toEqual([
       ['acme/web-app', true, 1],
@@ -45,9 +117,52 @@ describe('buildTimeline', () => {
   })
 })
 
+describe('buildStrips', () => {
+  const range = { start: at('11:00', '2026-12-10'), end: at('11:00', '2026-12-14') }
+  const thursday = onDay(topic({ start: '16:00', end: '17:00', id: 'j' }), '2026-12-10', '16:00', '17:00')
+  const monday = onDay(topic({ start: '09:00', end: '10:00', id: 'l', repo: 'acme/api' }), '2026-12-14', '09:00', '10:00')
+  const saturday = onDay(topic({ start: '12:00', end: '13:00', id: 's', repo: 'mio/side-project', isWork: false }), '2026-12-12', '12:00', '13:00')
+  const strips = buildStrips([thursday, saturday, monday], range, () => 660)
+
+  it('builds one strip per day with activity inside the range', () => {
+    expect(strips.map((strip) => strip.day)).toEqual(['2026-12-10', '2026-12-12', '2026-12-14'])
+    expect(strips[0]?.timeline.startHour).toBe(11)
+    expect(strips.at(-1)?.timeline.endHour).toBe(11)
+  })
+
+  it('shows the strips whose shown timeline has lanes', () => {
+    expect(visibleStrips(strips, false).map((strip) => strip.day)).toEqual(['2026-12-10', '2026-12-14'])
+    expect(visibleStrips(strips, true).map((strip) => strip.day)).toEqual(['2026-12-10', '2026-12-12', '2026-12-14'])
+  })
+
+  it('keeps the color of a repo across strips', () => {
+    const shown = visibleStrips(strips, false).map((strip) => strip.timeline)
+    const order = workRepoOrder(shown)
+    expect(order).toEqual(['acme/web-app', 'acme/api'])
+    expect(shown.map((timeline) => laneRows(timeline, 'ventana', '2026-12-14', order)[0]?.tone)).toEqual(['blue', 'violet'])
+  })
+
+  it('labels each chart by its day when there are several', () => {
+    const charts = stripCharts(strips, false, 'ventana', '2026-12-14')
+    expect(charts.map((chart) => [chart.key, chart.label])).toEqual([
+      ['2026-12-10', 'Jue 10 dic'],
+      ['2026-12-14', 'Lun 14 dic'],
+    ])
+    expect(charts[0]?.dailyPct).toBe(0)
+    expect(stripLegend(charts).map((lane) => [lane.label, lane.tone])).toEqual([
+      ['web-app', 'blue'],
+      ['api', 'violet'],
+    ])
+  })
+
+  it('leaves a single chart unlabeled', () => {
+    expect(stripCharts(strips.slice(0, 1), false, 'ventana', '2026-12-14')[0]?.label).toBeNull()
+  })
+})
+
 describe('axisTicks', () => {
   it('marks every hour and the daily', () => {
-    const ticks = axisTicks({ startHour: 8, endHour: 20, dailyPct: 25, lanes: [] })
+    const ticks = axisTicks({ startHour: 8, endHour: 20, dailyMinutes: 660, lanes: [] })
     expect(ticks).toHaveLength(13)
     expect(ticks[3]).toEqual({ hour: 11, label: '11 daily', leftPct: 25, isDaily: true })
     expect(ticks.at(-1)?.leftPct).toBe(100)
@@ -72,7 +187,7 @@ describe('laneRows', () => {
   const timeline = {
     startHour: 8,
     endHour: 20,
-    dailyPct: 25,
+    dailyMinutes: 660,
     lanes: [
       {
         repo: 'acme/web-app',
@@ -83,7 +198,7 @@ describe('laneRows', () => {
       { repo: OTHER_PROJECTS_LANE, isWork: false, tracks: 1, bars: [{ topicId: 'x', label: 'Gastos', title: 'Gastos', leftPct: 10, widthPct: 3, track: 0 }] },
     ],
   }
-  const [work, other] = laneRows(timeline, '2026-12-10')
+  const [work, other] = laneRows(timeline, 'dia', '2026-12-10')
 
   it('names a work lane by its repo and links its bars to the topic', () => {
     expect(work).toMatchObject({ key: 'acme/web-app', label: 'web-app', isWork: true, tone: 'blue', heightPx: 56 })
@@ -98,6 +213,10 @@ describe('laneRows', () => {
     })
   })
 
+  it('links the bars of a window to the window topic', () => {
+    expect(laneRows(timeline, 'ventana', '2026-12-14')[0]?.bars[0]?.href).toBe('#/ventana/2026-12-14/tema/t1')
+  })
+
   it('groups the other projects without links or short labels', () => {
     expect(other).toMatchObject({ label: 'Otros proyectos', isWork: false, tone: 'other', heightPx: 30 })
     expect(other?.bars[0]).toMatchObject({ href: null, label: '' })
@@ -106,7 +225,7 @@ describe('laneRows', () => {
 
 describe('dailyLinePct', () => {
   it('places the daily line inside the axis and hides it outside', () => {
-    expect(dailyLinePct({ startHour: 8, endHour: 20, dailyPct: 25, lanes: [] })).toBe(25)
-    expect(dailyLinePct({ startHour: 12, endHour: 20, dailyPct: -12.5, lanes: [] })).toBeNull()
+    expect(dailyLinePct({ startHour: 8, endHour: 20, dailyMinutes: 660, lanes: [] })).toBe(25)
+    expect(dailyLinePct({ startHour: 12, endHour: 20, dailyMinutes: 660, lanes: [] })).toBeNull()
   })
 })

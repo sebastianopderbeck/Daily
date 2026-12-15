@@ -41,6 +41,37 @@
   gap: 12px;
 }
 
+.periodSwitch {
+  display: flex;
+  padding: 3px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.periodOption {
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+  border-radius: calc(var(--radius-sm) - 3px);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.periodOption:hover {
+  color: var(--color-ink);
+}
+
+.periodOptionActive,
+.periodOptionActive:hover {
+  background: var(--color-blue);
+  color: var(--color-surface);
+}
+
 .dayNav {
   display: flex;
   align-items: center;

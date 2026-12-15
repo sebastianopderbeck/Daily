@@ -1,4 +1,4 @@
-import { formatCount, formatCountdown, formatDuration, formatTimeRange, timeAgo } from './durations'
+import { formatCount, formatCountdown, formatDuration, formatSpan, formatTimeRange, timeAgo } from './durations'
 import { at } from './__fixtures__/builders'
 
 describe('formatDuration', () => {
@@ -37,5 +37,15 @@ describe('formatCountdown', () => {
     expect(formatCountdown(60)).toBe('1:00')
     expect(formatCountdown(5)).toBe('0:05')
     expect(formatCountdown(-3)).toBe('0:00')
+  })
+})
+
+describe('formatSpan', () => {
+  it('shows only the times within a day', () => {
+    expect(formatSpan(at('16:02'), at('17:25'))).toBe('16:02–17:25')
+  })
+
+  it('names the days of a span across days', () => {
+    expect(formatSpan(at('16:02', '2026-12-10'), at('10:40', '2026-12-14'))).toBe('Jue 10 16:02–Lun 14 10:40')
   })
 })

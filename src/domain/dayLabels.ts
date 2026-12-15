@@ -30,3 +30,8 @@ export const fullDayLabel = (day: DayKey): string => {
 }
 
 export const weekdayLabel = (day: DayKey): string => partsOf(day).weekday
+
+export const compactDayLabel = (day: DayKey): string => {
+  const { weekday, date } = partsOf(day)
+  return `${capitalize(weekday.slice(0, 3))} ${date}`
+}

@@ -1,16 +1,14 @@
 import { BUILD_TIMEOUT_MS } from '../domain/thresholds'
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import type { DailyBinaries } from '../collectors/config'
+import type { DailyBinaries, DailyConfig } from '../collectors/config'
 import { configPath, loadConfig } from '../collectors/config'
 import type { Runner } from '../collectors/run'
+import { agentRunTimes, type AgentRunTime } from '../domain/schedule'
 
 export const AGENT_LABEL = 'com.sebastianopderbeck.daily'
 
-const RUN_HOUR = 10
-const RUN_MINUTE = 55
-const WEEKDAYS = [1, 2, 3, 4, 5]
 const BINARY_NAMES: (keyof DailyBinaries)[] = ['bun', 'gh', 'git', 'claude']
 const LAUNCHCTL = '/bin/launchctl'
 
@@ -22,29 +20,34 @@ export const defaultLaunchAgentsDir = (): string => join(homedir(), 'Library', '
 
 const plistPathIn = (agentsDir: string): string => join(agentsDir, `${AGENT_LABEL}.plist`)
 
-export const buildPlist = ({
-  bunPath,
-  repoDir,
-  logPath,
-  pathEnv,
-  home,
-}: {
+interface PlistParams {
   bunPath: string
   repoDir: string
   logPath: string
   pathEnv: string
   home: string
-}): string => {
-  const intervals = WEEKDAYS.map(
-    (weekday) => `    <dict>
+  runTimes: AgentRunTime[]
+}
+
+interface AgentPaths {
+  home: string
+  repoDir: string
+  agentsDir?: string
+}
+
+export const buildPlist = ({ bunPath, repoDir, logPath, pathEnv, home, runTimes }: PlistParams): string => {
+  const intervals = runTimes
+    .map(
+      ({ weekday, hour, minute }) => `    <dict>
       <key>Weekday</key>
       <integer>${weekday}</integer>
       <key>Hour</key>
-      <integer>${RUN_HOUR}</integer>
+      <integer>${hour}</integer>
       <key>Minute</key>
-      <integer>${RUN_MINUTE}</integer>
+      <integer>${minute}</integer>
     </dict>`,
-  ).join('\n')
+    )
+    .join('\n')
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -89,27 +92,47 @@ const resolveBinary = async (run: Runner, name: string): Promise<string> => {
 
 const guiDomain = (): string => `gui/${process.getuid?.() ?? 501}`
 
-export const installAgent = async (run: Runner, home: string, repoDir: string, agentsDir: string = defaultLaunchAgentsDir()): Promise<string> => {
-  await loadConfig(home)
-  const resolved = await Promise.all(BINARY_NAMES.map(async (name) => [name, await resolveBinary(run, name)] as const))
-  const binaries = Object.fromEntries(resolved) as Record<keyof DailyBinaries, string>
-  const raw = JSON.parse(await readFile(configPath(home), 'utf8')) as Record<string, unknown>
-  await writeFile(configPath(home), `${JSON.stringify({ ...raw, binaries }, null, 2)}\n`)
+const pathEnvOf = (binaries: DailyBinaries): string => [...new Set([...BINARY_NAMES.map((name) => dirname(binaries[name])), '/usr/bin', '/bin'])].join(':')
 
-  const build = await run(binaries.bun, ['run', 'build'], { cwd: repoDir, timeoutMs: BUILD_TIMEOUT_MS })
+export const buildPage = async (run: Runner, bunBin: string, repoDir: string): Promise<void> => {
+  const build = await run(bunBin, ['run', 'build'], { cwd: repoDir, timeoutMs: BUILD_TIMEOUT_MS })
   if (build.code !== 0) throw new Error(`Falló "bun run build": ${build.stderr.trim()}`)
+}
 
+const writeAndLoadAgent = async (
+  run: Runner,
+  { binaries, schedule }: Pick<DailyConfig, 'binaries' | 'schedule'>,
+  { home, repoDir, agentsDir = defaultLaunchAgentsDir() }: AgentPaths,
+): Promise<string> => {
   const logPath = join(home, 'logs', 'daily.log')
   await mkdir(dirname(logPath), { recursive: true })
-  const pathEnv = [...new Set([...BINARY_NAMES.map((name) => dirname(binaries[name])), '/usr/bin', '/bin'])].join(':')
   const plistPath = plistPathIn(agentsDir)
   await mkdir(agentsDir, { recursive: true })
-  await writeFile(plistPath, buildPlist({ bunPath: binaries.bun, repoDir, logPath, pathEnv, home: homedir() }))
-
+  await writeFile(
+    plistPath,
+    buildPlist({ bunPath: binaries.bun, repoDir, logPath, pathEnv: pathEnvOf(binaries), home: homedir(), runTimes: agentRunTimes(schedule) }),
+  )
   await run(LAUNCHCTL, ['bootout', `${guiDomain()}/${AGENT_LABEL}`])
   const bootstrap = await run(LAUNCHCTL, ['bootstrap', guiDomain(), plistPath])
   if (bootstrap.code !== 0) throw new Error(`Falló launchctl bootstrap: ${bootstrap.stderr.trim()}`)
   return plistPath
+}
+
+export const installAgent = async (run: Runner, home: string, repoDir: string, agentsDir: string = defaultLaunchAgentsDir()): Promise<string> => {
+  const { schedule } = await loadConfig(home)
+  const resolved = await Promise.all(BINARY_NAMES.map(async (name) => [name, await resolveBinary(run, name)] as const))
+  const binaries = Object.fromEntries(resolved) as Record<keyof DailyBinaries, string>
+  const raw = JSON.parse(await readFile(configPath(home), 'utf8')) as Record<string, unknown>
+  await writeFile(configPath(home), `${JSON.stringify({ ...raw, binaries }, null, 2)}\n`)
+  await buildPage(run, binaries.bun, repoDir)
+  return writeAndLoadAgent(run, { binaries, schedule }, { home, repoDir, agentsDir })
+}
+
+export const reloadAgent = async (run: Runner, config: DailyConfig, { home, repoDir, agentsDir = defaultLaunchAgentsDir() }: AgentPaths): Promise<boolean> => {
+  const installed = await stat(plistPathIn(agentsDir)).catch(() => null)
+  if (!installed) return false
+  await writeAndLoadAgent(run, config, { home, repoDir, agentsDir })
+  return true
 }
 
 export const uninstallAgent = async (run: Runner, agentsDir: string = defaultLaunchAgentsDir()): Promise<void> => {

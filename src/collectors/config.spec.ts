@@ -1,6 +1,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DEFAULT_SCHEDULE } from '../domain/schedule'
 import { loadConfig } from './config'
 
 const validConfig = {
@@ -41,6 +42,26 @@ describe('loadConfig', () => {
     await expect(
       loadConfig(homeWith({ ...validConfig, monday: { ...validConfig.monday, boards: [{ id: '1', groupTitle: 'Sprint actual', statusColumnId: 'status' }] } })),
     ).rejects.toThrow('assigneeColumnId')
+  })
+
+  it('defaults the schedule to 11:00 every weekday', async () => {
+    expect((await loadConfig(homeWith(validConfig))).schedule).toEqual(DEFAULT_SCHEDULE)
+  })
+
+  it('reads a schedule with a day off', async () => {
+    const schedule = { ...DEFAULT_SCHEDULE, lun: '09:30', vie: null }
+    expect((await loadConfig(homeWith({ ...validConfig, schedule }))).schedule).toEqual(schedule)
+  })
+
+  it('names an invalid schedule day', async () => {
+    await expect(loadConfig(homeWith({ ...validConfig, schedule: { ...DEFAULT_SCHEDULE, mie: '25:00' } }))).rejects.toThrow(
+      'config.json: falta o es inválido "schedule.mie"',
+    )
+  })
+
+  it('rejects a schedule without dailies', async () => {
+    const schedule = { lun: null, mar: null, mie: null, jue: null, vie: null }
+    await expect(loadConfig(homeWith({ ...validConfig, schedule }))).rejects.toThrow('config.json: Elegí al menos un día con daily')
   })
 
   it('explains when there is no config file', async () => {

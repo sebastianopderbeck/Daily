@@ -1,27 +1,34 @@
 import { useMemo } from 'react'
-import { dayKeyOf } from '../domain/days'
-import { adjacentDays, landingDay, navigableDays } from '../domain/navigation'
 import { readDaily, type DailyData } from './data/readDaily'
-import { useHashRoute } from './hooks/useHashRoute'
+import { useDailyNavigation } from './hooks/useDailyNavigation'
 import EmptyState from './components/EmptyState/EmptyState'
 import Summary from './screens/Summary/Summary'
 import DailyMode from './screens/DailyMode/DailyMode'
 import TopicDetail from './screens/TopicDetail/TopicDetail'
+
+const NO_WINDOWS = 'Todavía no hay datos de daily a daily: se arman en la próxima corrida (o corré bun run daily)'
 
 interface DailyAppProps {
   daily: DailyData
 }
 
 const DailyApp = ({ daily }: DailyAppProps) => {
-  const days = useMemo(() => navigableDays(daily.days), [daily])
-  const defaultDay = useMemo(() => landingDay(dayKeyOf(new Date(daily.generatedAt)), daily.days), [daily])
-  const [route, navigate] = useHashRoute(defaultDay)
-  const file = daily.days[route.day] ?? daily.days[defaultDay]
+  const { route, file, previous, next, navigate, switchPeriod } = useDailyNavigation(daily)
+  if (!file && route.period === 'ventana') return <EmptyState message={NO_WINDOWS} action={{ label: 'Ver por día', onClick: () => switchPeriod('dia') }} />
   if (!file) return <EmptyState message="No hay datos para ese día" />
-  if (route.view === 'daily') return <DailyMode file={file} onBack={() => navigate({ day: file.day, view: 'resumen' })} />
+  if (route.view === 'daily') return <DailyMode file={file} onBack={() => navigate({ period: file.kind, day: file.day, view: 'resumen' })} />
   if (route.view === 'tema') return <TopicDetail file={file} topicId={route.topicId} />
-  const { previous, next } = adjacentDays(days, file.day)
-  return <Summary file={file} previousDay={previous} nextDay={next} onNavigate={navigate} />
+  return (
+    <Summary
+      file={file}
+      previousDay={previous}
+      nextDay={next}
+      onNavigate={navigate}
+      onSwitchPeriod={switchPeriod}
+      schedule={daily.schedule}
+      repoDir={daily.repoDir}
+    />
+  )
 }
 
 const App = () => {

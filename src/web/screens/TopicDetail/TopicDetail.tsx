@@ -2,8 +2,7 @@ import type { ReactNode } from 'react'
 import clsx from 'clsx'
 import type { DayFile, MondayItem, Topic } from '../../../domain/types'
 import { routeToHash } from '../../../domain/navigation'
-import { longDayLabel, shortDayLabel } from '../../../domain/dayLabels'
-import { formatTimeRange } from '../../../domain/durations'
+import { topicBackLabel, topicWhen } from '../../../domain/periodLabels'
 import { mondayVariant } from '../../../domain/statusVariant'
 import { topicMonday, topicPullRequests, topicSteps } from '../../../domain/topicDetail'
 import Card from '../../components/Card/Card'
@@ -70,9 +69,9 @@ const MondayItemFacts = ({ item }: MondayItemFactsProps) => {
 const TopicPage = ({ file, children }: TopicPageProps) => (
   <main className={styles.page}>
     <div className={styles.content}>
-      <a href={routeToHash({ day: file.day, view: 'resumen' })} className={styles.back}>
+      <a href={routeToHash({ period: file.kind, day: file.day, view: 'resumen' })} className={styles.back}>
         <Icon name="arrow_back" size={18} />
-        Resumen del {longDayLabel(file.day)}
+        {topicBackLabel(file)}
       </a>
       {children}
     </div>
@@ -98,7 +97,7 @@ const TopicContent = ({ file, topic }: TopicContentProps) => {
           <BranchFact branch={topic.branch} />
           <span className={styles.fact}>
             <Icon name="schedule" size={16} />
-            {shortDayLabel(file.day)} · {formatTimeRange(topic.start, topic.end)}
+            {topicWhen(topic)}
           </span>
           {item && <Chip variant={mondayVariant(item.status)}>Monday: {item.status}</Chip>}
         </div>

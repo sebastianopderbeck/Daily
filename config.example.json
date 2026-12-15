@@ -11,5 +11,6 @@
       }
     ],
     "inProgressLabel": "En Desarrollo"
-  }
+  },
+  "schedule": { "lun": "11:00", "mar": "11:00", "mie": "11:00", "jue": "11:00", "vie": "11:00" }
 }

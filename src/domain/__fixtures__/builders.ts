@@ -1,5 +1,7 @@
-import type { BranchSlice, Commit, DayKey, MondayItem, PullRequest, RepoRef, SessionDay, Topic } from '../types'
+import type { BranchSlice, Commit, DayFile, DayKey, MondayItem, PullRequest, RepoRef, SessionDay, Timeline, Topic } from '../types'
 import type { ResolvedSession } from '../topics'
+import { dayRange } from '../days'
+import { dayStrip } from '../timeline'
 
 export const at = (hhmm: string, day: DayKey = '2026-12-10'): Date => new Date(`${day}T${hhmm}:00-03:00`)
 
@@ -87,35 +89,64 @@ export const mondayItem = (overrides: Partial<MondayItem> = {}): MondayItem => (
 
 export const commitsAt = (times: string[]): Commit[] => times.map((time, index) => ({ sha: `sha${index}`, at: at(time), headline: `commit ${time}` }))
 
-export const sampleDayFile = (overrides: Partial<import('../types').DayFile> = {}): import('../types').DayFile => ({
-  day: '2026-12-10',
-  generatedAt: '2026-12-11T13:55:00.000Z',
-  workLabel: 'Acme',
-  stats: {
-    sessions: 2,
-    worktreeSessions: 1,
-    activeMs: 3_600_000,
-    prompts: 6,
-    toolUses: 20,
-    first: at('11:00'),
-    last: at('17:25'),
-    waitingReview: 1,
-    mergedToday: 0,
-    hiddenSessions: 1,
-    hiddenRepos: ['mio/side-project'],
-  },
-  topics: [topic({ start: '16:02', end: '17:25', commits: commitsAt(['16:51']) })],
-  timeline: { startHour: 8, endHour: 20, dailyPct: 25, lanes: [] },
-  timelineAll: { startHour: 8, endHour: 20, dailyPct: 25, lanes: [] },
-  pullRequests: { open: [pr()], mergedToday: [], fetchedAt: '2026-12-11T13:55:00.000Z', error: null },
-  monday: {
-    items: [mondayItem()],
-    boardUrl: 'https://x.monday.com/boards/1',
-    inProgressLabel: 'En Desarrollo',
-    fetchedAt: '2026-12-11T13:55:00.000Z',
-    error: null,
-  },
-  script: { ayer: ['a'], hoy: ['b'], necesito: [], source: 'rules' },
-  topicSummaries: {},
-  ...overrides,
+const emptyTimeline: Timeline = { startHour: 8, endHour: 20, dailyMinutes: 660, lanes: [] }
+
+export const sampleDayFile = (overrides: Partial<DayFile> = {}): DayFile => {
+  const day = overrides.day ?? '2026-12-10'
+  return {
+    day,
+    kind: 'dia',
+    range: dayRange(day),
+    dailyAt: at('11:00', '2026-12-11'),
+    generatedAt: '2026-12-11T13:55:00.000Z',
+    workLabel: 'Acme',
+    stats: {
+      sessions: 2,
+      worktreeSessions: 1,
+      activeMs: 3_600_000,
+      prompts: 6,
+      toolUses: 20,
+      first: at('11:00'),
+      last: at('17:25'),
+      waitingReview: 1,
+      mergedToday: 0,
+      hiddenSessions: 1,
+      hiddenRepos: ['mio/side-project'],
+    },
+    topics: [topic({ start: '16:02', end: '17:25', commits: commitsAt(['16:51']) })],
+    strips: [{ day, timeline: emptyTimeline, timelineAll: emptyTimeline }],
+    pullRequests: { open: [pr()], mergedToday: [], fetchedAt: '2026-12-11T13:55:00.000Z', error: null },
+    monday: {
+      items: [mondayItem()],
+      boardUrl: 'https://x.monday.com/boards/1',
+      inProgressLabel: 'En Desarrollo',
+      fetchedAt: '2026-12-11T13:55:00.000Z',
+      error: null,
+    },
+    script: { ayer: ['a'], hoy: ['b'], necesito: [], source: 'rules' },
+    topicSummaries: {},
+    ...overrides,
+  }
+}
+
+const fridayTopic = (): Topic => ({
+  ...topic({ start: '16:02', end: '17:25', name: 'Modales' }),
+  start: at('16:02', '2026-12-11'),
+  end: at('17:25', '2026-12-11'),
+  intervals: [{ start: at('16:02', '2026-12-11'), end: at('17:25', '2026-12-11') }],
 })
+
+export const sampleWindowFile = (overrides: Partial<DayFile> = {}): DayFile => {
+  const range = { start: at('11:00', '2026-12-11'), end: at('11:00', '2026-12-14') }
+  const topics = [fridayTopic()]
+  return sampleDayFile({
+    day: '2026-12-14',
+    kind: 'ventana',
+    range,
+    dailyAt: range.end,
+    generatedAt: '2026-12-14T13:55:00.000Z',
+    topics,
+    strips: [dayStrip(topics, '2026-12-11', { start: range.start, end: dayRange('2026-12-11').end }, 660)],
+    ...overrides,
+  })
+}

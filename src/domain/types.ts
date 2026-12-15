@@ -1,5 +1,11 @@
 export type DayKey = string
 
+export type ScheduleDay = 'lun' | 'mar' | 'mie' | 'jue' | 'vie'
+
+export type DailyTime = string
+
+export type DailySchedule = Record<ScheduleDay, DailyTime | null>
+
 export interface TimeRange {
   start: Date
   end: Date
@@ -136,18 +142,28 @@ export interface TimelineLane {
 export interface Timeline {
   startHour: number
   endHour: number
-  dailyPct: number
+  dailyMinutes: number | null
   lanes: TimelineLane[]
+}
+
+export type PeriodKind = 'dia' | 'ventana'
+
+export interface DayStrip {
+  day: DayKey
+  timeline: Timeline
+  timelineAll: Timeline
 }
 
 export interface DayFile {
   day: DayKey
+  kind: PeriodKind
+  range: TimeRange
+  dailyAt: Date | null
   generatedAt: string
   workLabel: string
   stats: DayStats
   topics: Topic[]
-  timeline: Timeline
-  timelineAll: Timeline
+  strips: DayStrip[]
   pullRequests: { open: PullRequest[]; mergedToday: PullRequest[] } & SourceStatus
   monday: { items: MondayItem[]; boardUrl: string | null; inProgressLabel: string } & SourceStatus
   script: DailyScript

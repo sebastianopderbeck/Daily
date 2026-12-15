@@ -15,6 +15,7 @@ declare const styles: {
   readonly "other": string
   readonly "row": string
   readonly "scroller": string
+  readonly "stripLabel": string
   readonly "swatch": string
   readonly "tick": string
   readonly "tickDaily": string

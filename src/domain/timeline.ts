@@ -1,6 +1,7 @@
-import type { DayKey, Timeline, TimelineBar, TimelineLane, Topic } from './types'
-import { AXIS_END_HOUR, AXIS_START_HOUR, DAILY_HOUR, MIN_TIMELINE_BAR_MS } from './thresholds'
-import { dayRange } from './days'
+import type { DayKey, DayStrip, PeriodKind, TimeRange, Timeline, TimelineBar, TimelineLane, Topic } from './types'
+import { AXIS_END_HOUR, AXIS_START_HOUR, MIN_TIMELINE_BAR_MS } from './thresholds'
+import { addDays, dayKeyOf, dayRange } from './days'
+import { shortDayLabel } from './dayLabels'
 import { formatLocalTime } from './timezone'
 import { routeToHash } from './navigation'
 
@@ -19,19 +20,34 @@ export interface AxisTick {
   isDaily: boolean
 }
 
+export interface TimelineOptions {
+  bounds: TimeRange
+  dailyMinutes: number | null
+}
+
+export interface VisibleStrip {
+  day: DayKey
+  timeline: Timeline
+}
+
 interface PlacedInterval {
   topic: Topic
   startMs: number
   endMs: number
 }
 
-const placedIntervals = (topics: Topic[]): PlacedInterval[] =>
+const overlaps = (interval: TimeRange, bounds: TimeRange): boolean =>
+  interval.start < bounds.end && (interval.end > bounds.start || interval.start >= bounds.start)
+
+const placedIntervals = (topics: Topic[], bounds: TimeRange): PlacedInterval[] =>
   topics.flatMap((topic) =>
-    topic.intervals.map((interval) => ({
-      topic,
-      startMs: interval.start.getTime(),
-      endMs: Math.max(interval.end.getTime(), interval.start.getTime() + MIN_TIMELINE_BAR_MS),
-    })),
+    topic.intervals
+      .filter((interval) => overlaps(interval, bounds))
+      .map((interval) => {
+        const startMs = Math.max(interval.start.getTime(), bounds.start.getTime())
+        const endMs = Math.min(interval.end.getTime(), bounds.end.getTime())
+        return { topic, startMs, endMs: Math.max(endMs, startMs + MIN_TIMELINE_BAR_MS) }
+      }),
   )
 
 const assignTracks = (intervals: PlacedInterval[]): { interval: PlacedInterval; track: number }[] => {
@@ -46,19 +62,23 @@ const assignTracks = (intervals: PlacedInterval[]): { interval: PlacedInterval; 
     })
 }
 
-export const buildTimeline = (topics: Topic[], day: DayKey): Timeline => {
+export const buildTimeline = (topics: Topic[], day: DayKey, { bounds, dailyMinutes }: TimelineOptions): Timeline => {
   const dayStartMs = dayRange(day).start.getTime()
-  const intervals = placedIntervals(topics)
+  const intervals = placedIntervals(topics, bounds)
   const minutesOf = (ms: number): number => (ms - dayStartMs) / MINUTE_MS
-  const earliest = Math.min(AXIS_START_HOUR * 60, ...intervals.map((interval) => minutesOf(interval.startMs)))
-  const latest = Math.max(AXIS_END_HOUR * 60, ...intervals.map((interval) => minutesOf(interval.endMs)))
+  const defaultStart = Math.max(AXIS_START_HOUR * 60, minutesOf(bounds.start.getTime()))
+  const defaultEnd = Math.max(defaultStart, Math.min(AXIS_END_HOUR * 60, minutesOf(bounds.end.getTime())))
+  const isDailyInBounds = dailyMinutes !== null && dailyMinutes >= minutesOf(bounds.start.getTime()) && dailyMinutes <= minutesOf(bounds.end.getTime())
+  const dailyMarks = isDailyInBounds ? [dailyMinutes] : []
+  const earliest = Math.min(defaultStart, ...dailyMarks, ...intervals.map((interval) => minutesOf(interval.startMs)))
+  const latest = Math.max(defaultEnd, ...dailyMarks, ...intervals.map((interval) => minutesOf(interval.endMs)))
   const startHour = Math.max(0, Math.floor(earliest / 60))
-  const endHour = Math.min(24, Math.ceil(latest / 60))
+  const endHour = Math.max(startHour + 1, Math.min(24, Math.ceil(latest / 60)))
   const spanMinutes = (endHour - startHour) * 60
   const pct = (minutes: number): number => (minutes / spanMinutes) * 100
 
   const laneOf = (topic: Topic): string => (topic.isWork ? topic.repo : OTHER_PROJECTS_LANE)
-  const repos = [...new Set(topics.map(laneOf))]
+  const repos = [...new Set(intervals.map((interval) => laneOf(interval.topic)))]
   const lanes: TimelineLane[] = repos
     .map((repo) => {
       const placed = assignTracks(intervals.filter((interval) => laneOf(interval.topic) === repo))
@@ -81,13 +101,48 @@ export const buildTimeline = (topics: Topic[], day: DayKey): Timeline => {
     .sort((a, b) => Number(b.isWork) - Number(a.isWork) || a.firstMs - b.firstMs)
     .map(({ firstMs: _firstMs, ...lane }) => lane)
 
-  return { startHour, endHour, dailyPct: pct((DAILY_HOUR - startHour) * 60), lanes }
+  return { startHour, endHour, dailyMinutes, lanes }
 }
 
-export const axisTicks = ({ startHour, endHour }: Timeline): AxisTick[] =>
+export const dayStrip = (topics: Topic[], day: DayKey, bounds: TimeRange, dailyMinutes: number | null): DayStrip => ({
+  day,
+  timeline: buildTimeline(
+    topics.filter((topic) => topic.isWork),
+    day,
+    { bounds, dailyMinutes },
+  ),
+  timelineAll: buildTimeline(topics, day, { bounds, dailyMinutes }),
+})
+
+const daysWithin = (range: TimeRange): DayKey[] => {
+  const last = dayKeyOf(new Date(range.end.getTime() - 1))
+  const days: DayKey[] = []
+  for (let day = dayKeyOf(range.start); day <= last; day = addDays(day, 1)) days.push(day)
+  return days
+}
+
+const intersect = (a: TimeRange, b: TimeRange): TimeRange => ({
+  start: a.start > b.start ? a.start : b.start,
+  end: a.end < b.end ? a.end : b.end,
+})
+
+export const buildStrips = (topics: Topic[], range: TimeRange, dailyMinutesOf: (day: DayKey) => number | null): DayStrip[] =>
+  daysWithin(range).flatMap((day) => {
+    const bounds = intersect(dayRange(day), range)
+    return placedIntervals(topics, bounds).length > 0 ? [dayStrip(topics, day, bounds, dailyMinutesOf(day))] : []
+  })
+
+export const visibleStrips = (strips: DayStrip[], showOthers: boolean): VisibleStrip[] =>
+  strips.map((strip) => ({ day: strip.day, timeline: showOthers ? strip.timelineAll : strip.timeline })).filter((strip) => strip.timeline.lanes.length > 0)
+
+export const workRepoOrder = (timelines: Timeline[]): string[] => [
+  ...new Set(timelines.flatMap((timeline) => timeline.lanes.filter((lane) => lane.isWork).map((lane) => lane.repo))),
+]
+
+export const axisTicks = ({ startHour, endHour, dailyMinutes }: Timeline): AxisTick[] =>
   Array.from({ length: endHour - startHour + 1 }, (_, offset) => {
     const hour = startHour + offset
-    const isDaily = hour === DAILY_HOUR
+    const isDaily = hour * 60 === dailyMinutes
     return { hour, label: isDaily ? `${hour} daily` : String(hour), leftPct: (offset / (endHour - startHour)) * 100, isDaily }
   })
 
@@ -120,9 +175,9 @@ export interface LaneRow {
 
 const laneLabel = (lane: TimelineLane): string => (lane.isWork ? (lane.repo.split('/').at(-1) ?? lane.repo) : OTHER_PROJECTS_LABEL)
 
-const barRow = (bar: TimelineBar, lane: TimelineLane, day: DayKey): BarRow => ({
+const barRow = (bar: TimelineBar, lane: TimelineLane, period: PeriodKind, day: DayKey): BarRow => ({
   key: `${bar.topicId}:${bar.leftPct}`,
-  href: lane.isWork ? routeToHash({ day, view: 'tema', topicId: bar.topicId }) : null,
+  href: lane.isWork ? routeToHash({ period, day, view: 'tema', topicId: bar.topicId }) : null,
   title: bar.title,
   label: showsBarLabel(bar) ? bar.label : '',
   leftPct: bar.leftPct,
@@ -130,14 +185,43 @@ const barRow = (bar: TimelineBar, lane: TimelineLane, day: DayKey): BarRow => ({
   topPx: LANE_PADDING_PX + bar.track * TRACK_HEIGHT_PX,
 })
 
-export const laneRows = (timeline: Timeline, day: DayKey): LaneRow[] =>
-  timeline.lanes.map((lane, index) => ({
+export const laneRows = (timeline: Timeline, period: PeriodKind, day: DayKey, repoOrder: string[] = workRepoOrder([timeline])): LaneRow[] =>
+  timeline.lanes.map((lane) => ({
     key: lane.repo,
     label: laneLabel(lane),
     isWork: lane.isWork,
-    tone: laneTone(index, lane.isWork),
+    tone: laneTone(repoOrder.indexOf(lane.repo), lane.isWork),
     heightPx: lane.tracks * TRACK_HEIGHT_PX + LANE_PADDING_PX,
-    bars: lane.bars.map((bar) => barRow(bar, lane, day)),
+    bars: lane.bars.map((bar) => barRow(bar, lane, period, day)),
   }))
 
-export const dailyLinePct = ({ dailyPct }: Timeline): number | null => (dailyPct >= 0 && dailyPct <= 100 ? dailyPct : null)
+export const dailyLinePct = ({ startHour, endHour, dailyMinutes }: Timeline): number | null => {
+  if (dailyMinutes === null) return null
+  const pct = ((dailyMinutes - startHour * 60) / ((endHour - startHour) * 60)) * 100
+  return pct >= 0 && pct <= 100 ? pct : null
+}
+
+export interface StripChart {
+  key: DayKey
+  label: string | null
+  ticks: AxisTick[]
+  lanes: LaneRow[]
+  dailyPct: number | null
+}
+
+export const stripCharts = (strips: DayStrip[], showOthers: boolean, period: PeriodKind, day: DayKey): StripChart[] => {
+  const shown = visibleStrips(strips, showOthers)
+  const order = workRepoOrder(shown.map((strip) => strip.timeline))
+  return shown.map((strip) => ({
+    key: strip.day,
+    label: shown.length > 1 ? shortDayLabel(strip.day) : null,
+    ticks: axisTicks(strip.timeline),
+    lanes: laneRows(strip.timeline, period, day, order),
+    dailyPct: dailyLinePct(strip.timeline),
+  }))
+}
+
+export const stripLegend = (charts: StripChart[]): LaneRow[] => {
+  const lanes = charts.flatMap((chart) => chart.lanes).filter((lane) => lane.isWork)
+  return lanes.filter((lane, position) => lanes.findIndex((other) => other.key === lane.key) === position)
+}

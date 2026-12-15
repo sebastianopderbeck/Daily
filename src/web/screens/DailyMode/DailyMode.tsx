@@ -3,9 +3,8 @@ import clsx from 'clsx'
 import type { DayFile } from '../../../domain/types'
 import { textToScript, type ScriptSections } from '../../../domain/scriptText'
 import { dailyFootnote } from '../../../domain/daySummary'
-import { longDayLabel, weekdayLabel } from '../../../domain/dayLabels'
-import { dayKeyOf } from '../../../domain/days'
-import { DAILY_HOUR, DAILY_TIMER_SECONDS } from '../../../domain/thresholds'
+import { dailyModeEyebrow, dailyModeTitle, scriptStorageKey } from '../../../domain/periodLabels'
+import { DAILY_TIMER_SECONDS } from '../../../domain/thresholds'
 import { useEditableScript } from '../../hooks/useEditableScript'
 import { useCopyToClipboard } from '../../hooks/useCopyToClipboard'
 import { useCountdown } from '../../hooks/useCountdown'
@@ -26,12 +25,11 @@ const BLOCKS: { key: keyof ScriptSections; title: string; icon: IconName }[] = [
 ]
 
 const DailyMode = ({ file, onBack }: DailyModeProps) => {
-  const { text } = useEditableScript(file.day, file.script)
+  const { text } = useEditableScript(scriptStorageKey(file), file.script)
   const sections = useMemo(() => textToScript(text), [text])
   const { label, running, start } = useCountdown(DAILY_TIMER_SECONDS)
   const { copied, copy } = useCopyToClipboard()
   const blocks = BLOCKS.map((block) => ({ ...block, lines: sections[block.key] }))
-  const meetingDay = dayKeyOf(new Date(file.generatedAt))
   const timerLabel = running ? `Cronómetro, quedan ${label}` : `Cronómetro, ${label}. Tocá para empezar`
 
   return (
@@ -54,10 +52,8 @@ const DailyMode = ({ file, onBack }: DailyModeProps) => {
           </div>
         </div>
         <div>
-          <div className={styles.eyebrow}>
-            Tu turno · {longDayLabel(meetingDay)}, {DAILY_HOUR}:00
-          </div>
-          <h1 className={styles.title}>Qué hice el {weekdayLabel(file.day)}</h1>
+          <div className={styles.eyebrow}>{dailyModeEyebrow(file)}</div>
+          <h1 className={styles.title}>{dailyModeTitle(file)}</h1>
         </div>
         <div className={styles.blocks}>
           {blocks.map(({ key, title, icon, lines }) => (

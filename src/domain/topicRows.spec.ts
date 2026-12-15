@@ -1,5 +1,5 @@
 import { topicRows } from './topicRows'
-import { mondayItem, pr, sampleDayFile, topic } from './__fixtures__/builders'
+import { at, mondayItem, pr, sampleDayFile, sampleWindowFile, topic } from './__fixtures__/builders'
 
 const file = sampleDayFile({
   topics: [
@@ -37,5 +37,12 @@ describe('topicRows', () => {
     expect(rows[0]?.monday).toEqual({ kind: 'item', label: 'En review', variant: 'review', url: 'https://x.monday.com/boards/1/pulses/1' })
     expect(rows[1]?.monday).toEqual({ kind: 'none' })
     expect(rows[2]?.monday).toEqual({ kind: 'missing' })
+  })
+})
+
+describe('topicRows of a window', () => {
+  it('names the days of a topic that spans the weekend', () => {
+    const long = { ...topic({ start: '16:02', end: '10:40', id: 'l', name: 'Largo' }), start: at('16:02', '2026-12-10'), end: at('10:40', '2026-12-14') }
+    expect(topicRows(sampleWindowFile({ topics: [long] }), false)[0]?.timeRange).toBe('Jue 10 16:02–Lun 14 10:40')
   })
 })

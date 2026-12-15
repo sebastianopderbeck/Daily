@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { DailySchedule } from '../domain/types'
+import { DEFAULT_SCHEDULE, parseSchedule, scheduleError } from '../domain/schedule'
 
 export interface MondayBoardConfig {
   id: string
@@ -21,6 +23,7 @@ export interface DailyConfig {
   workLabel: string
   monday: { boards: MondayBoardConfig[]; inProgressLabel: string }
   binaries: DailyBinaries
+  schedule: DailySchedule
 }
 
 type JsonRecord = Record<string, unknown>
@@ -51,6 +54,15 @@ const parseBinaries = (value: unknown): DailyBinaries => {
   return { bun: pick('bun'), gh: pick('gh'), git: pick('git'), claude: pick('claude') }
 }
 
+const parseScheduleField = (value: unknown): DailySchedule => {
+  if (value === undefined) return DEFAULT_SCHEDULE
+  const parsed = parseSchedule(value)
+  if ('field' in parsed) throw missing(parsed.field)
+  const error = scheduleError(parsed.schedule)
+  if (error) throw new Error(`config.json: ${error}`)
+  return parsed.schedule
+}
+
 export const parseConfig = (raw: unknown): DailyConfig => {
   if (!isRecord(raw)) throw missing('raíz')
   const { workOwners, monday } = raw
@@ -61,6 +73,7 @@ export const parseConfig = (raw: unknown): DailyConfig => {
     workLabel: requireString(raw, 'workLabel', 'workLabel'),
     monday: { boards: monday.boards.map(parseBoard), inProgressLabel: requireString(monday, 'inProgressLabel', 'monday.inProgressLabel') },
     binaries: parseBinaries(raw.binaries),
+    schedule: parseScheduleField(raw.schedule),
   }
 }
 

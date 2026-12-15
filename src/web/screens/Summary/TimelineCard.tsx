@@ -1,20 +1,23 @@
 import clsx from 'clsx'
-import type { DayKey, Timeline } from '../../../domain/types'
-import { axisTicks, dailyLinePct, laneRows, type AxisTick, type BarRow, type LaneRow, type LaneTone } from '../../../domain/timeline'
+import type { DayKey, DayStrip, PeriodKind } from '../../../domain/types'
+import { stripCharts, stripLegend, type AxisTick, type BarRow, type LaneRow, type LaneTone } from '../../../domain/timeline'
 import Card from '../../components/Card/Card'
 import Icon from '../../components/Icon/Icon'
 import styles from './TimelineCard.module.css'
 
 interface TimelineCardProps {
+  title: string
+  emptyText: string
+  period: PeriodKind
   day: DayKey
-  timeline: Timeline
-  timelineAll: Timeline
+  strips: DayStrip[]
   showOthers: boolean
   hiddenText: string | null
   onToggleOthers: () => void
 }
 
 interface TimelineChartProps {
+  label: string | null
   ticks: AxisTick[]
   lanes: LaneRow[]
   dailyPct: number | null
@@ -80,45 +83,42 @@ const HiddenFooter = ({ text, showOthers, onToggle }: HiddenFooterProps) => {
   )
 }
 
-const TimelineChart = ({ ticks, lanes, dailyPct }: TimelineChartProps) => {
-  if (lanes.length === 0) return <p className={styles.empty}>No hubo sesiones de trabajo este día</p>
-  return (
-    <div className={styles.scroller}>
-      <div className={styles.chart}>
-        <div className={styles.row}>
-          <div className={styles.laneLabel} />
-          <div className={styles.axis}>
-            {ticks.map((tick) => (
-              <span
-                key={tick.hour}
-                className={clsx(styles.tick, { [styles.tickDaily]: tick.isDaily, [styles.tickLast]: tick.leftPct === 100 })}
-                style={{ left: `${tick.leftPct}%` }}
-              >
-                {tick.label}
-              </span>
+const TimelineChart = ({ label, ticks, lanes, dailyPct }: TimelineChartProps) => (
+  <div className={styles.scroller}>
+    {label && <div className={styles.stripLabel}>{label}</div>}
+    <div className={styles.chart}>
+      <div className={styles.row}>
+        <div className={styles.laneLabel} />
+        <div className={styles.axis}>
+          {ticks.map((tick) => (
+            <span
+              key={tick.hour}
+              className={clsx(styles.tick, { [styles.tickDaily]: tick.isDaily, [styles.tickLast]: tick.leftPct === 100 })}
+              style={{ left: `${tick.leftPct}%` }}
+            >
+              {tick.label}
+            </span>
+          ))}
+        </div>
+      </div>
+      {lanes.map((lane) => (
+        <div key={lane.key} className={styles.row}>
+          <div className={clsx(styles.laneLabel, { [styles.laneLabelMuted]: !lane.isWork })}>{lane.label}</div>
+          <div className={styles.lane} style={{ height: lane.heightPx }}>
+            <DailyLine pct={dailyPct} />
+            {lane.bars.map((bar) => (
+              <TimelineBar key={bar.key} bar={bar} tone={lane.tone} />
             ))}
           </div>
         </div>
-        {lanes.map((lane) => (
-          <div key={lane.key} className={styles.row}>
-            <div className={clsx(styles.laneLabel, { [styles.laneLabelMuted]: !lane.isWork })}>{lane.label}</div>
-            <div className={styles.lane} style={{ height: lane.heightPx }}>
-              <DailyLine pct={dailyPct} />
-              {lane.bars.map((bar) => (
-                <TimelineBar key={bar.key} bar={bar} tone={lane.tone} />
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
+      ))}
     </div>
-  )
-}
+  </div>
+)
 
-const TimelineCard = ({ day, timeline, timelineAll, showOthers, hiddenText, onToggleOthers }: TimelineCardProps) => {
-  const shown = showOthers ? timelineAll : timeline
-  const lanes = laneRows(shown, day)
-  const legend = lanes.filter((lane) => lane.isWork)
+const TimelineCard = ({ title, emptyText, period, day, strips, showOthers, hiddenText, onToggleOthers }: TimelineCardProps) => {
+  const charts = stripCharts(strips, showOthers, period, day)
+  const legend = stripLegend(charts)
 
   const legendNode = (
     <>
@@ -132,8 +132,11 @@ const TimelineCard = ({ day, timeline, timelineAll, showOthers, hiddenText, onTo
   )
 
   return (
-    <Card title="Tu día con Claude" aside={legendNode}>
-      <TimelineChart ticks={axisTicks(shown)} lanes={lanes} dailyPct={dailyLinePct(shown)} />
+    <Card title={title} aside={legendNode}>
+      {charts.length === 0 && <p className={styles.empty}>{emptyText}</p>}
+      {charts.map((chart) => (
+        <TimelineChart key={chart.key} label={chart.label} ticks={chart.ticks} lanes={chart.lanes} dailyPct={chart.dailyPct} />
+      ))}
       <HiddenFooter text={hiddenText} showOthers={showOthers} onToggle={onToggleOthers} />
     </Card>
   )

@@ -1,4 +1,4 @@
-import type { DayKey } from '../../../domain/types'
+import type { DayKey, PeriodKind } from '../../../domain/types'
 import type { TopicMonday, TopicRow } from '../../../domain/topicRows'
 import { routeToHash } from '../../../domain/navigation'
 import Card from '../../components/Card/Card'
@@ -7,7 +7,9 @@ import Icon from '../../components/Icon/Icon'
 import styles from './TopicsTable.module.css'
 
 interface TopicsTableProps {
+  period: PeriodKind
   day: DayKey
+  emptyText: string
   rows: TopicRow[]
 }
 
@@ -32,8 +34,8 @@ const MondayCell = ({ monday }: MondayCellProps) => {
   )
 }
 
-const TopicsBody = ({ day, rows }: TopicsTableProps) => {
-  if (rows.length === 0) return <p className={styles.empty}>No hubo sesiones de trabajo este día</p>
+const TopicsBody = ({ period, day, emptyText, rows }: TopicsTableProps) => {
+  if (rows.length === 0) return <p className={styles.empty}>{emptyText}</p>
   return (
     <div className={styles.scroller}>
       <table className={styles.table}>
@@ -54,7 +56,7 @@ const TopicsBody = ({ day, rows }: TopicsTableProps) => {
           {rows.map((row) => (
             <tr key={row.id}>
               <th scope="row" className={styles.topic}>
-                <a href={routeToHash({ day, view: 'tema', topicId: row.id })} className={styles.topicLink}>
+                <a href={routeToHash({ period, day, view: 'tema', topicId: row.id })} className={styles.topicLink}>
                   {row.name}
                 </a>
                 <div className={styles.branch}>{row.branch ? `${row.repoName} · ${row.branch}` : row.repoName}</div>
@@ -82,9 +84,9 @@ const TopicsBody = ({ day, rows }: TopicsTableProps) => {
   )
 }
 
-const TopicsTable = ({ day, rows }: TopicsTableProps) => (
+const TopicsTable = ({ period, day, emptyText, rows }: TopicsTableProps) => (
   <Card title="Por tema" description="Cada rama cruzada con su PR en GitHub y su item en Monday." flush>
-    <TopicsBody day={day} rows={rows} />
+    <TopicsBody period={period} day={day} emptyText={emptyText} rows={rows} />
   </Card>
 )
 

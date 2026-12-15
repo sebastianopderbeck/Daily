@@ -1,4 +1,6 @@
 import { formatLocalTime } from './timezone'
+import { dayKeyOf } from './days'
+import { compactDayLabel } from './dayLabels'
 
 const MINUTE_MS = 60_000
 const HOUR_MS = 3_600_000
@@ -21,6 +23,13 @@ export const timeAgo = (from: Date, now: Date): string => {
 }
 
 export const formatTimeRange = (start: Date, end: Date): string => `${formatLocalTime(start)}–${formatLocalTime(end)}`
+
+export const formatDayStamp = (date: Date): string => `${compactDayLabel(dayKeyOf(date))} ${formatLocalTime(date)}`
+
+export const isSameDay = (start: Date, end: Date): boolean => dayKeyOf(start) === dayKeyOf(end)
+
+export const formatSpan = (start: Date, end: Date): string =>
+  isSameDay(start, end) ? formatTimeRange(start, end) : `${formatDayStamp(start)}–${formatDayStamp(end)}`
 
 export const formatCount = (value: number): string => value.toLocaleString('es-AR')
 

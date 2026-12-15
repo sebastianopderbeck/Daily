@@ -1,5 +1,5 @@
 import type { DayFile, DayStats } from './types'
-import { formatCount, formatDuration } from './durations'
+import { formatCount, formatDayStamp, formatDuration, isSameDay } from './durations'
 import { formatLocalTime } from './timezone'
 
 export interface StatTile {
@@ -19,27 +19,37 @@ export const daySubtitle = ({ stats, topics, workLabel }: DayFile): string => {
   return `${plural(stats.sessions, 'sesión', 'sesiones')} de Claude Code en ${plural(repos, 'repo', 'repos')} de ${workLabel}`
 }
 
-export const statTiles = ({ stats }: DayFile): StatTile[] => [
-  {
-    id: 'sessions',
-    label: 'Sesiones de trabajo',
-    value: String(stats.sessions),
-    detail: stats.worktreeSessions > 0 ? `${stats.worktreeSessions} en worktrees` : 'Ninguna en worktrees',
-  },
-  {
-    id: 'active',
-    label: 'Tiempo con Claude',
-    value: formatDuration(stats.activeMs),
-    detail: stats.first && stats.last ? `De ${formatLocalTime(stats.first)} a ${formatLocalTime(stats.last)}` : 'Sin actividad',
-  },
-  { id: 'prompts', label: 'Prompts', value: String(stats.prompts), detail: `≈ ${formatCount(stats.toolUses)} acciones de Claude` },
-  {
-    id: 'prs',
-    label: 'PRs esperando review',
-    value: String(stats.waitingReview),
-    detail: `${plural(stats.mergedToday, 'mergeado', 'mergeados')} ese día`,
-  },
-]
+const activeSpan = (first: Date, last: Date): string => {
+  const stamp = isSameDay(first, last) ? formatLocalTime : formatDayStamp
+  return `De ${stamp(first)} a ${stamp(last)}`
+}
+
+const mergedSuffix = (file: DayFile): string => (file.kind === 'ventana' ? 'desde la daily anterior' : 'ese día')
+
+export const statTiles = (file: DayFile): StatTile[] => {
+  const { stats } = file
+  return [
+    {
+      id: 'sessions',
+      label: 'Sesiones de trabajo',
+      value: String(stats.sessions),
+      detail: stats.worktreeSessions > 0 ? `${stats.worktreeSessions} en worktrees` : 'Ninguna en worktrees',
+    },
+    {
+      id: 'active',
+      label: 'Tiempo con Claude',
+      value: formatDuration(stats.activeMs),
+      detail: stats.first && stats.last ? activeSpan(stats.first, stats.last) : 'Sin actividad',
+    },
+    { id: 'prompts', label: 'Prompts', value: String(stats.prompts), detail: `≈ ${formatCount(stats.toolUses)} acciones de Claude` },
+    {
+      id: 'prs',
+      label: 'PRs esperando review',
+      value: String(stats.waitingReview),
+      detail: `${plural(stats.mergedToday, 'mergeado', 'mergeados')} ${mergedSuffix(file)}`,
+    },
+  ]
+}
 
 export const hiddenSessionsText = ({ hiddenSessions, hiddenRepos }: DayStats, workLabel: string, showing: boolean): string | null => {
   if (hiddenSessions === 0) return null
