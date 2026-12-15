@@ -2,14 +2,21 @@ import type { DayFile, DayStats } from './types'
 import { formatCount, formatDayStamp, formatDuration, isSameDay } from './durations'
 import { formatLocalTime } from './timezone'
 
+export interface TileComparison {
+  text: string
+  tone: 'good' | 'bad' | 'neutral'
+}
+
 export interface StatTile {
   id: string
   label: string
   value: string
   detail: string
+  comparison?: TileComparison
+  alert?: boolean
 }
 
-const plural = (count: number, singular: string, pluralForm: string): string => `${count} ${count === 1 ? singular : pluralForm}`
+export const plural = (count: number, singular: string, pluralForm: string): string => `${count} ${count === 1 ? singular : pluralForm}`
 
 const repoName = (fullName: string): string => fullName.split('/').at(-1) ?? fullName
 
