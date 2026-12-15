@@ -1,4 +1,4 @@
-import { fetchMondayItems, readMondayToken } from './monday'
+import { fetchMondayItems, fetchMondayItemsByIds, readMondayToken } from './monday'
 import type { MondayBoardConfig } from './config'
 import type { Runner } from './run'
 
@@ -103,6 +103,61 @@ describe('fetchMondayItems', () => {
     await expect(fetchMondayItems({ token: 't', boards: [peopleBoard], fetchImpl: fakeFetch({ errors: [{ message: 'Not Authenticated' }] }) })).rejects.toThrow(
       'Not Authenticated',
     )
+  })
+})
+
+interface LinkedRequest {
+  ids: string[]
+  columns: string[]
+}
+
+const linkedItem = (id: string, boardId: string, statusText: string) => ({
+  id,
+  name: `Story ${id}`,
+  board: { id: boardId },
+  group: { title: 'Sprint 12' },
+  column_values: [status(statusText), { id: 'estado', text: 'De otro tablero' }],
+})
+
+const linkedFetch = (requests: LinkedRequest[] = [], onItems?: unknown): typeof fetch =>
+  (async (_url: string | URL | Request, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as { query: string; variables: LinkedRequest }
+    if (body.query.includes('me {')) return new Response(JSON.stringify({ data: { me: { id: 7, account: { slug: 'acme' } } } }), { status: 200 })
+    requests.push(body.variables)
+    const items = body.variables.ids.map((id) => linkedItem(id, id === '88' ? '900' : '427', 'Code Review'))
+    return new Response(JSON.stringify(onItems ?? { data: { items } }), { status: 200 })
+  }) as typeof fetch
+
+describe('fetchMondayItemsByIds', () => {
+  it('reads the linked stories with the status of their board', async () => {
+    const requests: LinkedRequest[] = []
+    const items = await fetchMondayItemsByIds({ token: 't', boards: [peopleBoard], ids: ['77'], fetchImpl: linkedFetch(requests) })
+    expect(items).toEqual([{ id: '77', name: 'Story 77', status: 'Code Review', group: 'Sprint 12', url: 'https://acme.monday.com/boards/427/pulses/77' }])
+    expect(requests).toEqual([{ ids: ['77'], columns: ['status'] }])
+  })
+
+  it('leaves the status empty on a board that is not configured', async () => {
+    const items = await fetchMondayItemsByIds({ token: 't', boards: [peopleBoard], ids: ['88'], fetchImpl: linkedFetch() })
+    expect(items[0]).toMatchObject({ id: '88', status: '', url: 'https://acme.monday.com/boards/900/pulses/88' })
+  })
+
+  it('asks at most 100 ids per request', async () => {
+    const requests: LinkedRequest[] = []
+    const ids = Array.from({ length: 150 }, (_, index) => String(1000 + index))
+    const items = await fetchMondayItemsByIds({ token: 't', boards: [peopleBoard], ids, fetchImpl: linkedFetch(requests) })
+    expect(requests.map((request) => request.ids.length)).toEqual([100, 50])
+    expect(items).toHaveLength(150)
+  })
+
+  it('does not call Monday without ids', async () => {
+    const fetchImpl = vi.fn<typeof fetch>()
+    expect(await fetchMondayItemsByIds({ token: 't', boards: [peopleBoard], ids: [], fetchImpl })).toEqual([])
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('rejects with the first API error', async () => {
+    const fetchImpl = linkedFetch([], { errors: [{ message: 'Not Authenticated' }] })
+    await expect(fetchMondayItemsByIds({ token: 't', boards: [peopleBoard], ids: ['77'], fetchImpl })).rejects.toThrow('Not Authenticated')
   })
 })
 
