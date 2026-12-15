@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { navigationDirection, parseHash, routeToHash, type Route } from '../../domain/navigation'
+import { navigationDirection, parseHash, returnsToSummary, routeToHash, type Route } from '../../domain/navigation'
 import { runViewTransition } from '../motion/viewTransition'
 
 const currentRoute = (defaultRoute: Route): Route => parseHash(window.location.hash) ?? defaultRoute
@@ -8,14 +8,17 @@ const currentRoute = (defaultRoute: Route): Route => parseHash(window.location.h
 export const useHashRoute = (defaultRoute: Route): [Route, (route: Route) => void] => {
   const [route, setRoute] = useState<Route>(() => currentRoute(defaultRoute))
   const shownRoute = useRef(route)
+  const scrollPositions = useRef(new Map<string, number>())
 
   const show = useCallback((next: Route): void => {
-    if (routeToHash(next) === routeToHash(shownRoute.current)) return
-    const direction = navigationDirection(shownRoute.current, next)
+    const from = shownRoute.current
+    if (routeToHash(next) === routeToHash(from)) return
+    scrollPositions.current.set(routeToHash(from), window.scrollY)
     shownRoute.current = next
-    runViewTransition(direction, () => {
+    const top = returnsToSummary(from, next) ? (scrollPositions.current.get(routeToHash(next)) ?? 0) : 0
+    runViewTransition(navigationDirection(from, next), () => {
       flushSync(() => setRoute(next))
-      window.scrollTo(0, 0)
+      window.scrollTo(0, top)
     })
   }, [])
 

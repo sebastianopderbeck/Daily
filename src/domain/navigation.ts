@@ -89,3 +89,6 @@ export const navigationDirection = (from: Route, to: Route): NavigationDirection
   if (viewDepth(to) === viewDepth(from)) return 'cambio'
   return viewDepth(to) > viewDepth(from) ? 'adelante' : 'atras'
 }
+
+export const returnsToSummary = (from: Route, to: Route): boolean =>
+  from.period === to.period && from.day === to.day && from.view !== 'resumen' && to.view === 'resumen'

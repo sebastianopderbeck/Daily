@@ -21,6 +21,12 @@ const fakeViewTransitions = () => {
   return start
 }
 
+const originalScrollY = Object.getOwnPropertyDescriptor(window, 'scrollY')
+
+const scrolledTo = (y: number): void => {
+  Object.defineProperty(window, 'scrollY', { value: y, configurable: true })
+}
+
 const nextHashChange = (): Promise<Event> => new Promise((resolve) => window.addEventListener('hashchange', resolve, { once: true }))
 
 describe('App', () => {
@@ -33,6 +39,7 @@ describe('App', () => {
   afterEach(() => {
     removeDaily()
     endEntrance()
+    if (originalScrollY) Object.defineProperty(window, 'scrollY', originalScrollY)
     Reflect.deleteProperty(document, 'startViewTransition')
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
@@ -205,5 +212,18 @@ describe('App', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Día' }))
     expect(start).not.toHaveBeenCalled()
     expect(window.scrollTo).not.toHaveBeenCalled()
+  })
+
+  it('returns to where it was when going back from a topic', async () => {
+    installDaily()
+    render(<App />)
+    scrolledTo(640)
+    await userEvent.click(within(screen.getByRole('table')).getByRole('link', { name: 'Configuración de Tiendas' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Configuración de Tiendas' })).toBeInTheDocument()
+    expect(window.scrollTo).toHaveBeenLastCalledWith(0, 0)
+    scrolledTo(0)
+    window.history.back()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Qué hiciste el viernes 11' })).toBeInTheDocument()
+    expect(window.scrollTo).toHaveBeenLastCalledWith(0, 640)
   })
 })

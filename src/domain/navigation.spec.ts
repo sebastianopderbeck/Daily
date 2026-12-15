@@ -6,6 +6,7 @@ import {
   navigableDays,
   navigableWindows,
   navigationDirection,
+  returnsToSummary,
   parseHash,
   parsePeriod,
   routeToHash,
@@ -166,5 +167,25 @@ describe('navigationDirection', () => {
 
   it('moves forward between windows', () => {
     expect(navigationDirection(window('2026-12-11'), window('2026-12-14'))).toBe('adelante')
+  })
+})
+
+describe('returnsToSummary', () => {
+  const summary: Route = { period: 'dia', day: '2026-12-11', view: 'resumen' }
+  const topic: Route = { period: 'dia', day: '2026-12-11', view: 'tema', topicId: 'feat/tiendas' }
+
+  it('returns to the summary from a topic or the daily mode of the same day', () => {
+    expect(returnsToSummary(topic, summary)).toBe(true)
+    expect(returnsToSummary({ ...summary, view: 'daily' }, summary)).toBe(true)
+  })
+
+  it('does not return when the summary is of another day or view', () => {
+    expect(returnsToSummary(topic, { ...summary, day: '2026-12-10' })).toBe(false)
+    expect(returnsToSummary({ ...topic, period: 'ventana' }, summary)).toBe(false)
+  })
+
+  it('does not return when leaving or staying in summaries', () => {
+    expect(returnsToSummary(summary, topic)).toBe(false)
+    expect(returnsToSummary({ ...summary, day: '2026-12-10' }, summary)).toBe(false)
   })
 })
