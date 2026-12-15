@@ -105,6 +105,15 @@ export const buildPage = async (run: Runner, bunBin: string, repoDir: string): P
 
 const bootout = (run: Runner, label: string) => run(LAUNCHCTL, ['bootout', `${guiDomain()}/${label}`])
 
+export interface InstalledAgents {
+  plistPath: string
+  weekPlistPath: string | null
+}
+
+export interface RemovedAgents {
+  weekAgent: boolean
+}
+
 interface AgentSpec {
   label: string
   jobArgs: string[]
@@ -132,18 +141,23 @@ const writeAndLoadAgent = async (
   run: Runner,
   { binaries, schedule, weekClose }: Pick<DailyConfig, 'binaries' | 'schedule' | 'weekClose'>,
   paths: AgentPaths,
-): Promise<string> => {
-  const dailyPlistPath = await writeAndLoadOne(run, { binaries }, { label: AGENT_LABEL, jobArgs: ['--scheduled'], runTimes: agentRunTimes(schedule) }, paths)
+): Promise<InstalledAgents> => {
+  const plistPath = await writeAndLoadOne(run, { binaries }, { label: AGENT_LABEL, jobArgs: ['--scheduled'], runTimes: agentRunTimes(schedule) }, paths)
   if (weekClose) {
-    await writeAndLoadOne(run, { binaries }, { label: WEEK_AGENT_LABEL, jobArgs: ['semana', '--scheduled'], runTimes: [weekCloseRunTime(weekClose)] }, paths)
-  } else {
-    await bootout(run, WEEK_AGENT_LABEL)
-    await rm(plistPathIn(paths.agentsDir ?? defaultLaunchAgentsDir(), WEEK_AGENT_LABEL), { force: true })
+    const weekPlistPath = await writeAndLoadOne(
+      run,
+      { binaries },
+      { label: WEEK_AGENT_LABEL, jobArgs: ['semana', '--scheduled'], runTimes: [weekCloseRunTime(weekClose)] },
+      paths,
+    )
+    return { plistPath, weekPlistPath }
   }
-  return dailyPlistPath
+  await bootout(run, WEEK_AGENT_LABEL)
+  await rm(plistPathIn(paths.agentsDir ?? defaultLaunchAgentsDir(), WEEK_AGENT_LABEL), { force: true })
+  return { plistPath, weekPlistPath: null }
 }
 
-export const installAgent = async (run: Runner, home: string, repoDir: string, agentsDir: string = defaultLaunchAgentsDir()): Promise<string> => {
+export const installAgent = async (run: Runner, home: string, repoDir: string, agentsDir: string = defaultLaunchAgentsDir()): Promise<InstalledAgents> => {
   const { schedule, weekClose } = await loadConfig(home)
   const resolved = await Promise.all(BINARY_NAMES.map(async (name) => [name, await resolveBinary(run, name)] as const))
   const binaries = Object.fromEntries(resolved) as Record<keyof DailyBinaries, string>
@@ -160,11 +174,13 @@ export const reloadAgent = async (run: Runner, config: DailyConfig, { home, repo
   return true
 }
 
-export const uninstallAgent = async (run: Runner, agentsDir: string = defaultLaunchAgentsDir()): Promise<void> => {
+export const uninstallAgent = async (run: Runner, agentsDir: string = defaultLaunchAgentsDir()): Promise<RemovedAgents> => {
+  const weekAgent = (await stat(plistPathIn(agentsDir, WEEK_AGENT_LABEL)).catch(() => null)) !== null
   await Promise.all(
     [AGENT_LABEL, WEEK_AGENT_LABEL].map(async (label) => {
       await bootout(run, label)
       await rm(plistPathIn(agentsDir, label), { force: true })
     }),
   )
+  return { weekAgent }
 }

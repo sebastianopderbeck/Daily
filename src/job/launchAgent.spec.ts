@@ -104,7 +104,7 @@ describe('installAgent', () => {
 
   it('stores the absolute binaries, builds the page, writes the plist and loads it', async () => {
     const { home, agentsDir, run } = setup()
-    const plistPath = await installAgent(run, home, '/w/Daily', agentsDir)
+    const { plistPath } = await installAgent(run, home, '/w/Daily', agentsDir)
     const config = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')) as { binaries: Record<string, string> }
     expect(config.binaries).toEqual({ bun: '/opt/bun/bin/bun', gh: '/opt/gh/bin/gh', git: '/opt/git/bin/git', claude: '/opt/claude/bin/claude' })
     expect(run.calls.find((call) => call.args.join(' ') === 'run build')?.opts).toEqual({ cwd: '/w/Daily', timeoutMs: BUILD_TIMEOUT_MS })
@@ -116,11 +116,22 @@ describe('installAgent', () => {
 
   it('writes and loads both plists', async () => {
     const { home, agentsDir, run } = setup()
-    await installAgent(run, home, '/w/Daily', agentsDir)
+    const { weekPlistPath } = await installAgent(run, home, '/w/Daily', agentsDir)
     const weekPlist = join(agentsDir, `${WEEK_AGENT_LABEL}.plist`)
+    expect(weekPlistPath).toBe(weekPlist)
     expect(readFileSync(weekPlist, 'utf8')).toContain('<string>semana</string>')
     const launchctl = run.calls.filter((call) => call.cmd === '/bin/launchctl')
     expect(launchctl.filter((call) => call.args[0] === 'bootstrap').map((call) => call.args[2])).toEqual([join(agentsDir, `${AGENT_LABEL}.plist`), weekPlist])
+  })
+
+  it('reports no Friday plist when weekClose is null', async () => {
+    const { home, agentsDir, run } = setup()
+    const raw = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')) as Record<string, unknown>
+    writeFileSync(join(home, 'config.json'), JSON.stringify({ ...raw, weekClose: null }))
+    const { plistPath, weekPlistPath } = await installAgent(run, home, '/w/Daily', agentsDir)
+    expect(plistPath).toBe(join(agentsDir, `${AGENT_LABEL}.plist`))
+    expect(weekPlistPath).toBeNull()
+    expect(existsSync(join(agentsDir, `${WEEK_AGENT_LABEL}.plist`))).toBe(false)
   })
 
   it('reloadAgent leaves no Friday plist when weekClose is null', async () => {
@@ -156,7 +167,7 @@ describe('installAgent', () => {
     const { home, agentsDir, run } = setup()
     const raw = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')) as Record<string, unknown>
     writeFileSync(join(home, 'config.json'), JSON.stringify({ ...raw, schedule: ninethirty }))
-    const plistPath = await installAgent(run, home, '/w/Daily', agentsDir)
+    const { plistPath } = await installAgent(run, home, '/w/Daily', agentsDir)
     expect(readFileSync(plistPath, 'utf8').match(/<key>Weekday<\/key>/g)).toHaveLength(4)
   })
 
@@ -168,7 +179,7 @@ describe('installAgent', () => {
 
   it('reloadAgent rewrites and reloads an installed agent without building', async () => {
     const { home, agentsDir, run } = setup()
-    const plistPath = await installAgent(run, home, '/w/Daily', agentsDir)
+    const { plistPath } = await installAgent(run, home, '/w/Daily', agentsDir)
     const reloadRun = recordingRunner()
     expect(await reloadAgent(reloadRun, configWith(ninethirty), { home, repoDir: '/w/Daily', agentsDir })).toBe(true)
     expect(readFileSync(plistPath, 'utf8')).toContain('<integer>25</integer>')
@@ -178,11 +189,16 @@ describe('installAgent', () => {
 
   it('removes the agent', async () => {
     const { home, agentsDir, run } = setup()
-    const plistPath = await installAgent(run, home, '/w/Daily', agentsDir)
-    await uninstallAgent(run, agentsDir)
+    const { plistPath } = await installAgent(run, home, '/w/Daily', agentsDir)
+    expect(await uninstallAgent(run, agentsDir)).toEqual({ weekAgent: true })
     expect(existsSync(plistPath)).toBe(false)
     expect(existsSync(join(agentsDir, `${WEEK_AGENT_LABEL}.plist`))).toBe(false)
     const bootouts = run.calls.filter((call) => call.args[0] === 'bootout').map((call) => call.args[1])
     expect(bootouts.filter((target) => target?.endsWith(`/${WEEK_AGENT_LABEL}`))).toHaveLength(2)
+  })
+
+  it('reports no Friday agent removed when there was none', async () => {
+    const { agentsDir, run } = setup()
+    expect(await uninstallAgent(run, agentsDir)).toEqual({ weekAgent: false })
   })
 })
