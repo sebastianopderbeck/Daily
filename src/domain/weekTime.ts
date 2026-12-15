@@ -1,6 +1,7 @@
 import { unionMs } from './activeTime'
 import { compactDayLabel } from './dayLabels'
 import { formatDuration } from './durations'
+import { percentagesOf } from './percentages'
 import type { DayFile, DayKey, TimeRange, Topic } from './types'
 import { weekDays } from './weeks'
 import type { WeekdayId } from './weeks'
@@ -122,10 +123,10 @@ export const weekTimeChart = (files: DayFile[], weekStart: DayKey, showOthers: b
 export const repoShares = (files: DayFile[], showOthers: boolean): RepoShare[] => {
   const topics = weekTopics(files, showOthers)
   const times = repoTimes(topics)
-  const sum = times.reduce((total, item) => total + item.ms, 0)
-  return rankedRepos(topics).map((item) => {
-    const ms = times.find((time) => time.repo === item.repo)?.ms ?? 0
-    const pct = sum > 0 ? Math.round((ms / sum) * FULL_PCT) : 0
+  const ranked = rankedRepos(topics).map((item) => ({ item, ms: times.find((time) => time.repo === item.repo)?.ms ?? 0 }))
+  const pcts = percentagesOf(ranked.map(({ ms }) => ms))
+  return ranked.map(({ item, ms }, index) => {
+    const pct = pcts[index] ?? 0
     return { ...item, time: formatDuration(ms), pct, pctLabel: `${pct} %` }
   })
 }

@@ -1,6 +1,7 @@
 import { mergeIntervals, unionMs } from './activeTime'
 import { prsForBranch } from './crossref'
 import { formatDuration } from './durations'
+import { percentagesOf } from './percentages'
 import type { PullRequest } from './types'
 import type { WeekTopic } from './weekTopics'
 
@@ -13,8 +14,6 @@ export interface OutcomeRow {
   pct: number
   pctLabel: string
 }
-
-const FULL_PCT = 100
 
 const OUTCOMES: { id: OutcomeId; label: string }[] = [
   { id: 'mergeado', label: 'Mergeado' },
@@ -34,9 +33,9 @@ export const weekOutcome = (topics: WeekTopic[], prs: PullRequest[]): OutcomeRow
     const own = topics.filter((topic) => outcomeOf(topic, prs) === id)
     return { id, label, ms: unionMs(mergeIntervals(own.flatMap((topic) => topic.intervals))) }
   })
-  const sum = times.reduce((total, item) => total + item.ms, 0)
-  return times.map(({ id, label, ms }) => {
-    const pct = sum > 0 ? Math.round((ms / sum) * FULL_PCT) : 0
+  const pcts = percentagesOf(times.map(({ ms }) => ms))
+  return times.map(({ id, label, ms }, index) => {
+    const pct = pcts[index] ?? 0
     return { id, label, time: formatDuration(ms), pct, pctLabel: `${pct} %` }
   })
 }

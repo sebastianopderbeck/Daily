@@ -19,6 +19,16 @@ describe('weekOutcome', () => {
     expect(summary(weekOutcome(topics, prs))).toEqual(['Mergeado 2 h 50 %', 'Sigue abierto 1 h 25 %', 'Sin PR 1 h 25 %'])
   })
 
+  it('rounds the shares so they add up to 100', () => {
+    const topics = topicsOf(
+      topicOn(day, '09:00', '10:00', { id: 'a', branch: 'feat/a', name: 'A' }),
+      topicOn(day, '10:00', '11:00', { id: 'b', branch: 'feat/b', name: 'B' }),
+      topicOn(day, '11:00', '12:00', { id: 'c', branch: 'main', name: 'C' }),
+    )
+    const prs = [pr({ branch: 'feat/a', state: 'MERGED' }), pr({ branch: 'feat/b', state: 'OPEN' })]
+    expect(summary(weekOutcome(topics, prs))).toEqual(['Mergeado 1 h 34 %', 'Sigue abierto 1 h 33 %', 'Sin PR 1 h 33 %'])
+  })
+
   it('puts a topic whose PR was closed without merging under no PR', () => {
     const topics = topicsOf(topicOn(day, '09:00', '10:00', { branch: 'feat/a' }))
     const rows = weekOutcome(topics, [pr({ branch: 'feat/a', state: 'CLOSED' })])

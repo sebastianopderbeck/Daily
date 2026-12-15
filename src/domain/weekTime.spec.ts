@@ -69,6 +69,19 @@ describe('repoShares', () => {
     expect(repoShares(files, false).map((share) => `${share.repoName} ${share.time} ${share.pctLabel}`)).toEqual(['web-app 3 h 75 %', 'design-kit 1 h 25 %'])
   })
 
+  it('rounds the shares so they add up to 100', () => {
+    const even = sampleDayFile({
+      day: '2026-12-07',
+      topics: [
+        topicOn('2026-12-07', '09:00', '10:00', { id: 'a', repo: 'acme/web-app' }),
+        topicOn('2026-12-07', '10:00', '11:00', { id: 'b', repo: 'acme/design-kit' }),
+        topicOn('2026-12-07', '11:00', '12:00', { id: 'c', repo: 'acme/api' }),
+      ],
+    })
+    expect(repoShares([even], false).map((share) => share.pct)).toEqual([34, 33, 33])
+    expect(repoShares([even], false).map((share) => share.pctLabel)).toEqual(['34 %', '33 %', '33 %'])
+  })
+
   it('includes other repos when asked', () => {
     expect(repoShares(files, true).at(-1)).toMatchObject({ repo: 'mio/side-project', tone: 'other', time: '1 h' })
   })
