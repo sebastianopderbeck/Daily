@@ -28,3 +28,15 @@ button {
   outline: 2px solid var(--color-blue);
   outline-offset: 2px;
 }
+
+:where(button, a) {
+  transition-property: background-color, border-color, color, box-shadow, scale;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(button:not(:disabled):active) {
+    scale: 0.97;
+  }
+}

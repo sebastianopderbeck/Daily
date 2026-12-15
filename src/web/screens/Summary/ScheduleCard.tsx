@@ -51,7 +51,7 @@ const ScheduleCard = ({ schedule, repoDir }: ScheduleCardProps) => {
       <div className={styles.command}>
         <code className={styles.code}>{command}</code>
         <button type="button" className={styles.button} onClick={() => copy(command)} disabled={error !== null}>
-          <Icon name={copied ? 'check' : 'content_copy'} size={18} />
+          <Icon name={copied ? 'check' : 'content_copy'} size={18} pop={copied} />
           {copied ? 'Copiado' : 'Copiar comando'}
         </button>
       </div>

@@ -142,3 +142,9 @@
 .dailyButton:hover {
   background: var(--color-blue-hover);
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:active-view-transition-type(cambio)) .periodOptionActive {
+    view-transition-name: periodo-activo;
+  }
+}

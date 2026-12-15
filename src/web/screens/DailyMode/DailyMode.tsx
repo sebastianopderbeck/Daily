@@ -46,7 +46,7 @@ const DailyMode = ({ file, onBack }: DailyModeProps) => {
               {label}
             </button>
             <button type="button" className={styles.copy} onClick={() => copy(text)}>
-              <Icon name={copied ? 'check' : 'content_copy'} size={18} />
+              <Icon name={copied ? 'check' : 'content_copy'} size={18} pop={copied} />
               {copied ? 'Copiado' : 'Copiar'}
             </button>
           </div>

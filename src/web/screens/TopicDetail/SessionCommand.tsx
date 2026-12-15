@@ -13,7 +13,7 @@ const SessionCommand = ({ sessionId }: SessionCommandProps) => {
     <div className={styles.command}>
       <code className={styles.code}>{command}</code>
       <button type="button" className={styles.commandButton} onClick={() => copy(command)}>
-        <Icon name={copied ? 'check' : 'content_copy'} size={18} />
+        <Icon name={copied ? 'check' : 'content_copy'} size={18} pop={copied} />
         {copied ? 'Copiado' : 'Copiar comando'}
       </button>
     </div>

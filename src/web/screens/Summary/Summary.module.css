@@ -41,3 +41,45 @@
   font-size: 13px;
   color: var(--color-muted);
 }
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(html[data-entrance]) .content > * {
+    --paso-escalonado: 40ms;
+    animation: aparecer 300ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+
+  @supports (animation-delay: calc(sibling-index() * 0.1s)) {
+    :global(html[data-entrance]) .content > * {
+      animation-delay: calc((sibling-index() - 1) * var(--paso-escalonado));
+    }
+  }
+
+  @supports not (animation-delay: calc(sibling-index() * 0.1s)) {
+    :global(html[data-entrance]) .content > :nth-child(2) {
+      animation-delay: 40ms;
+    }
+
+    :global(html[data-entrance]) .content > :nth-child(3) {
+      animation-delay: 80ms;
+    }
+
+    :global(html[data-entrance]) .content > :nth-child(4) {
+      animation-delay: 120ms;
+    }
+
+    :global(html[data-entrance]) .content > :nth-child(5) {
+      animation-delay: 160ms;
+    }
+
+    :global(html[data-entrance]) .content > :nth-child(n + 6) {
+      animation-delay: 200ms;
+    }
+  }
+}

@@ -1,0 +1,61 @@
+@keyframes pagina-sale-a-la-izquierda {
+  to {
+    opacity: 0;
+    translate: -24px 0;
+  }
+}
+
+@keyframes pagina-entra-desde-la-derecha {
+  from {
+    opacity: 0;
+    translate: 24px 0;
+  }
+}
+
+@keyframes pagina-sale-a-la-derecha {
+  to {
+    opacity: 0;
+    translate: 24px 0;
+  }
+}
+
+@keyframes pagina-entra-desde-la-izquierda {
+  from {
+    opacity: 0;
+    translate: -24px 0;
+  }
+}
+
+::view-transition-group(root) {
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+::view-transition-old(periodo-activo),
+::view-transition-new(periodo-activo) {
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(root) {
+    animation-duration: 150ms;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:active-view-transition-type(adelante)::view-transition-old(root) {
+    animation-name: pagina-sale-a-la-izquierda;
+  }
+
+  html:active-view-transition-type(adelante)::view-transition-new(root) {
+    animation-name: pagina-entra-desde-la-derecha;
+  }
+
+  html:active-view-transition-type(atras)::view-transition-old(root) {
+    animation-name: pagina-sale-a-la-derecha;
+  }
+
+  html:active-view-transition-type(atras)::view-transition-new(root) {
+    animation-name: pagina-entra-desde-la-izquierda;
+  }
+}
