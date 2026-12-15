@@ -31,9 +31,13 @@
   animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
-::view-transition-old(periodo-activo),
-::view-transition-new(periodo-activo) {
-  height: 100%;
+::view-transition-old(periodo) {
+  animation: none;
+  opacity: 0;
+}
+
+::view-transition-new(periodo) {
+  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
