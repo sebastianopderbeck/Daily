@@ -1,12 +1,16 @@
 declare const styles: {
   readonly "axis": string
   readonly "bar": string
+  readonly "barButton": string
   readonly "chart": string
   readonly "dailyLine": string
   readonly "done": string
   readonly "empty": string
   readonly "footer": string
   readonly "footerText": string
+  readonly "hint": string
+  readonly "hintLine": string
+  readonly "hintName": string
   readonly "lane": string
   readonly "laneLabel": string
   readonly "laneLabelMuted": string
