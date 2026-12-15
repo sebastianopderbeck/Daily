@@ -1,6 +1,7 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
+import { endEntrance, startEntrance } from './motion/entrance'
 import { dailyPayload, friday, fridayWindow, installDaily, mondayWindow, removeDaily, thursday, wednesday } from './__fixtures__/daily'
 
 const fakeViewTransitions = () => {
@@ -31,6 +32,7 @@ describe('App', () => {
 
   afterEach(() => {
     removeDaily()
+    endEntrance()
     Reflect.deleteProperty(document, 'startViewTransition')
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
@@ -187,5 +189,12 @@ describe('App', () => {
     window.history.back()
     expect(await screen.findByRole('heading', { level: 1, name: 'Qué hiciste el viernes 11' })).toBeInTheDocument()
     expect(start).toHaveBeenLastCalledWith(expect.objectContaining({ types: ['atras'] }))
+  })
+
+  it('ends the entrance after the first render', async () => {
+    installDaily()
+    startEntrance()
+    render(<App />)
+    await waitFor(() => expect(document.documentElement).not.toHaveAttribute('data-entrance'))
   })
 })

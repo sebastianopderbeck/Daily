@@ -1,10 +1,11 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { readDaily, type DailyData } from './data/readDaily'
 import { useDailyNavigation } from './hooks/useDailyNavigation'
 import EmptyState from './components/EmptyState/EmptyState'
 import Summary from './screens/Summary/Summary'
 import DailyMode from './screens/DailyMode/DailyMode'
 import TopicDetail from './screens/TopicDetail/TopicDetail'
+import { endEntranceWhenFinished } from './motion/entrance'
 
 const NO_WINDOWS = 'Todavía no hay datos de daily a daily: se arman en la próxima corrida (o corré bun run daily)'
 
@@ -14,6 +15,9 @@ interface DailyAppProps {
 
 const DailyApp = ({ daily }: DailyAppProps) => {
   const { route, file, previous, next, navigate, switchPeriod } = useDailyNavigation(daily)
+  useEffect(() => {
+    void endEntranceWhenFinished()
+  }, [])
   if (!file && route.period === 'ventana') return <EmptyState message={NO_WINDOWS} action={{ label: 'Ver por día', onClick: () => switchPeriod('dia') }} />
   if (!file) return <EmptyState message="No hay datos para ese día" />
   if (route.view === 'daily') return <DailyMode file={file} onBack={() => navigate({ period: file.kind, day: file.day, view: 'resumen' })} />
