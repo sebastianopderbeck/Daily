@@ -1,5 +1,5 @@
 import { sampleDayFile, topicOn } from './__fixtures__/builders'
-import { weekSummary } from './weekSummary'
+import { emptyWeek, weekSummary } from './weekSummary'
 import type { DayFile } from './types'
 
 const monday = sampleDayFile({ day: '2026-12-07', topics: [topicOn('2026-12-07', '09:00', '11:00', { id: 'a', name: 'Modales' })] })
@@ -37,5 +37,15 @@ describe('weekSummary', () => {
 describe('weekSummary without files', () => {
   it('returns null for a week without days', () => {
     expect(weekSummary({ days, weeks: {}, weekStart: '2026-11-30', showOthers: false })).toBeNull()
+  })
+})
+
+describe('emptyWeek', () => {
+  it('names the week and takes the work label from the last day file', () => {
+    const otherLabel = sampleDayFile({ day: '2026-12-09', workLabel: 'Globex' })
+    const empty = emptyWeek({ ...days, [otherLabel.day]: otherLabel }, '2026-11-30')
+    expect(empty.header.navLabel).toBe('30 nov – 6 dic')
+    expect(empty.header.subtitle).toBeNull()
+    expect(empty.workLabel).toBe('Globex')
   })
 })

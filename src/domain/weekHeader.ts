@@ -10,7 +10,7 @@ const SHORT_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 's
 export interface WeekHeader {
   eyebrow: string
   title: string
-  subtitle: string
+  subtitle: string | null
   navLabel: string
 }
 
@@ -35,9 +35,9 @@ const progressSuffix = ({ inProgress, partial, lastDay, until }: WeekCoverage): 
   return partial ? `${upTo} a las ${formatLocalTime(until)}` : upTo
 }
 
-const eyebrowOf = (monday: DayKey, sunday: DayKey, coverage: WeekCoverage): string => {
+const rangeOf = (monday: DayKey, sunday: DayKey): string => {
   const from = sameMonth(monday, sunday) ? longDayLabel(monday) : fullDayLabel(monday)
-  return `Semana del ${from} al ${fullDayLabel(sunday)}${progressSuffix(coverage)}`
+  return `Semana del ${from} al ${fullDayLabel(sunday)}`
 }
 
 const navLabelOf = (monday: DayKey, sunday: DayKey): string => {
@@ -56,12 +56,19 @@ const subtitleOf = (files: DayFile[], workLabel: string): string => {
   return `${plural(sessions, 'sesión', 'sesiones')} de Claude Code y ${plural(prompts, 'prompt', 'prompts')} en ${plural(repos, 'repo', 'repos')} de ${workLabel} · ${plural(daysWithWork, 'día con trabajo', 'días con trabajo')}`
 }
 
+const TITLE = 'Cómo fue tu semana'
+
 export const weekHeader = ({ weekStart, files, coverage, workLabel }: WeekHeaderInput): WeekHeader => {
   const sunday = addDays(weekStart, 6)
   return {
-    eyebrow: eyebrowOf(weekStart, sunday, coverage),
-    title: 'Cómo fue tu semana',
+    eyebrow: `${rangeOf(weekStart, sunday)}${progressSuffix(coverage)}`,
+    title: TITLE,
     subtitle: subtitleOf(files, workLabel),
     navLabel: navLabelOf(weekStart, sunday),
   }
+}
+
+export const emptyWeekHeader = (weekStart: DayKey): WeekHeader => {
+  const sunday = addDays(weekStart, 6)
+  return { eyebrow: rangeOf(weekStart, sunday), title: TITLE, subtitle: null, navLabel: navLabelOf(weekStart, sunday) }
 }

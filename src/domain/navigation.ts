@@ -48,6 +48,13 @@ export const dayForWeek = (weekStart: DayKey, days: Record<DayKey, DayFile>): Da
   return worked.at(-1) ?? navigable.at(-1) ?? null
 }
 
+export const weekForDay = (day: DayKey, days: Record<DayKey, DayFile>): DayKey => {
+  const weekStart = weekStartOf(day)
+  const weeks = navigableWeeks(days)
+  if (weeks.includes(weekStart)) return weekStart
+  return [...weeks].reverse().find((candidate) => candidate < weekStart) ?? weeks.at(-1) ?? weekStart
+}
+
 export const landingRoute = (period: RoutePeriod, today: DayKey, days: Record<DayKey, DayFile>, windows: Record<DayKey, DayFile>): Route => {
   if (period === 'semana') return { period, day: navigableWeeks(days).at(-1) ?? weekStartOf(today), view: 'resumen' }
   return { period, day: period === 'ventana' ? (navigableWindows(windows).at(-1) ?? today) : landingDay(today, days), view: 'resumen' }
@@ -66,7 +73,7 @@ const mappedDay = (route: Route, period: PeriodKind, days: Record<DayKey, DayFil
 }
 
 export const switchRoute = (route: Route, period: RoutePeriod, days: Record<DayKey, DayFile>, windows: Record<DayKey, DayFile>): Route => {
-  if (period === 'semana') return { period, day: weekStartOf(route.day), view: 'resumen' }
+  if (period === 'semana') return { period, day: weekForDay(route.day, days), view: 'resumen' }
   return { period, day: mappedDay(route, period, days, windows) ?? landingRoute(period, route.day, days, windows).day, view: 'resumen' }
 }
 

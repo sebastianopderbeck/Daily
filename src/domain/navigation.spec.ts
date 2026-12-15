@@ -12,6 +12,7 @@ import {
   parsePeriod,
   routeToHash,
   switchRoute,
+  weekForDay,
   windowForDay,
 } from './navigation'
 import type { Route } from './navigation'
@@ -230,6 +231,10 @@ describe('week routes', () => {
     expect(switchRoute({ period: 'dia', day: '2026-12-10', view: 'tema', topicId: 'x' }, 'semana', days, windows)).toEqual(week)
   })
 
+  it('switches from the window of a Monday without files to the last week with data', () => {
+    expect(switchRoute({ period: 'ventana', day: '2026-12-14', view: 'resumen' }, 'semana', days, windows)).toEqual(week)
+  })
+
   it('switches from a week to a day or a window', () => {
     expect(switchRoute(week, 'dia', days, windows)).toEqual({ period: 'dia', day: '2026-12-11', view: 'resumen' })
     expect(switchRoute(week, 'ventana', days, windows)).toEqual({ period: 'ventana', day: '2026-12-14', view: 'resumen' })
@@ -237,5 +242,26 @@ describe('week routes', () => {
 
   it('goes forward between weeks', () => {
     expect(navigationDirection({ ...week, day: '2026-11-30' }, week)).toBe('adelante')
+  })
+})
+
+describe('weekForDay', () => {
+  const days = { '2026-11-25': withSessions('2026-11-25', 1), '2026-12-10': withSessions('2026-12-10', 2) }
+
+  it('keeps the week of the day when it has files', () => {
+    expect(weekForDay('2026-12-11', days)).toBe('2026-12-07')
+  })
+
+  it('goes to the nearest week with files before it', () => {
+    expect(weekForDay('2026-12-03', days)).toBe('2026-11-23')
+    expect(weekForDay('2026-12-14', days)).toBe('2026-12-07')
+  })
+
+  it('goes to the last week with files when none is before it', () => {
+    expect(weekForDay('2026-11-10', days)).toBe('2026-12-07')
+  })
+
+  it('keeps the week of the day without any file', () => {
+    expect(weekForDay('2026-12-16', {})).toBe('2026-12-14')
   })
 })

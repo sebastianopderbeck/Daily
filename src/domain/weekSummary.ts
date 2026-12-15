@@ -3,7 +3,7 @@ import type { StatTile } from './daySummary'
 import { mondayMoves, weekMondayItems, type MondayMovesPanel } from './mondayMoves'
 import type { DayFile, DayKey, WeekSnapshots } from './types'
 import { previousWeekMetrics, weekMetrics } from './weekComparison'
-import { weekHeader, type WeekHeader } from './weekHeader'
+import { emptyWeekHeader, weekHeader, type WeekHeader } from './weekHeader'
 import { weekOutcome, type OutcomeRow } from './weekOutcome'
 import { mergedInWeek, openAtWeekEnd, weekPrPanel, type WeekPrPanel } from './weekPullRequests'
 import { weekTiles } from './weekTiles'
@@ -20,6 +20,11 @@ export interface WeekSummary {
   topics: WeekTopicsTable
   prs: WeekPrPanel
   monday: MondayMovesPanel
+  workLabel: string
+}
+
+export interface EmptyWeek {
+  header: WeekHeader
   workLabel: string
 }
 
@@ -63,3 +68,13 @@ export const weekSummary = ({ days, weeks, weekStart, showOthers }: WeekSummaryI
     workLabel,
   }
 }
+
+const latestWorkLabel = (days: Record<DayKey, DayFile>): string =>
+  Object.values(days)
+    .sort((a, b) => a.day.localeCompare(b.day))
+    .at(-1)?.workLabel ?? ''
+
+export const emptyWeek = (days: Record<DayKey, DayFile>, weekStart: DayKey): EmptyWeek => ({
+  header: emptyWeekHeader(weekStart),
+  workLabel: latestWorkLabel(days),
+})

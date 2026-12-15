@@ -2,9 +2,9 @@ import { useCallback, useMemo, useState } from 'react'
 import clsx from 'clsx'
 import type { DayKey, RoutePeriod } from '../../../domain/types'
 import type { Route } from '../../../domain/navigation'
-import { weekSummary } from '../../../domain/weekSummary'
+import { emptyWeek, weekSummary } from '../../../domain/weekSummary'
 import type { DailyData } from '../../data/readDaily'
-import EmptyState from '../../components/EmptyState/EmptyState'
+import Icon from '../../components/Icon/Icon'
 import StatTiles from '../Summary/StatTiles'
 import WeekHeader from './WeekHeader'
 import WeekTimeCard from './WeekTimeCard'
@@ -31,21 +31,38 @@ const Week = ({ daily, weekStart, previousWeek, nextWeek, onNavigate, onSwitchPe
   const toggleOthers = useCallback(() => setShowOthers((value) => !value), [])
   const summary = useMemo(() => weekSummary({ days: daily.days, weeks: daily.weeks, weekStart, showOthers }), [daily.days, daily.weeks, weekStart, showOthers])
 
-  if (!summary) return <EmptyState message="No hay datos para esa semana" />
+  const { header, workLabel } = summary ?? emptyWeek(daily.days, weekStart)
+  const weekHeader = (
+    <WeekHeader
+      header={header}
+      workLabel={workLabel}
+      previousWeek={previousWeek}
+      nextWeek={nextWeek}
+      onlyWork={!showOthers}
+      onToggleOnlyWork={toggleOthers}
+      onNavigate={onNavigate}
+      onSwitchPeriod={onSwitchPeriod}
+    />
+  )
+
+  if (!summary) {
+    return (
+      <main className={layout.page}>
+        <div className={layout.content}>
+          {weekHeader}
+          <div className={styles.empty}>
+            <Icon name="event_busy" size={40} />
+            <p className={styles.emptyMessage}>No hay datos para esa semana</p>
+          </div>
+        </div>
+      </main>
+    )
+  }
 
   return (
     <main className={layout.page}>
       <div className={layout.content}>
-        <WeekHeader
-          header={summary.header}
-          workLabel={summary.workLabel}
-          previousWeek={previousWeek}
-          nextWeek={nextWeek}
-          onlyWork={!showOthers}
-          onToggleOnlyWork={toggleOthers}
-          onNavigate={onNavigate}
-          onSwitchPeriod={onSwitchPeriod}
-        />
+        {weekHeader}
         <StatTiles tiles={summary.tiles} />
         <div className={clsx(layout.columns, styles.columns)}>
           <div className={clsx(layout.main, styles.main)}>

@@ -28,7 +28,7 @@ const WeekHeader = ({ header, workLabel, previousWeek, nextWeek, onlyWork, onTog
       <h1 className={base.title} tabIndex={-1}>
         {header.title}
       </h1>
-      <p className={base.subtitle}>{header.subtitle}</p>
+      {header.subtitle && <p className={base.subtitle}>{header.subtitle}</p>}
     </div>
     <div className={base.actions}>
       <PeriodSwitch current="semana" onSwitch={onSwitchPeriod} />

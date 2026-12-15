@@ -1,5 +1,5 @@
 import { at, sampleDayFile, topicOn } from './__fixtures__/builders'
-import { weekHeader } from './weekHeader'
+import { emptyWeekHeader, weekHeader } from './weekHeader'
 import { weekCoverage } from './weeks'
 import type { DayFile } from './types'
 
@@ -79,5 +79,16 @@ describe('weekHeader in progress', () => {
   it('adds the time when the last day is partial', () => {
     const file = { ...workDay('2026-12-11', 'acme/web-app', 1, 1), range: { start: at('00:00', '2026-12-11'), end: at('18:00', '2026-12-11') } }
     expect(build('2026-12-07', [file]).eyebrow).toBe('Semana del lunes 7 al domingo 13 de diciembre · hasta el viernes 11 a las 18:00')
+  })
+})
+
+describe('emptyWeekHeader', () => {
+  it('names the week without counts', () => {
+    expect(emptyWeekHeader('2026-11-02')).toEqual({
+      eyebrow: 'Semana del lunes 2 al domingo 8 de noviembre',
+      title: 'Cómo fue tu semana',
+      subtitle: null,
+      navLabel: '2 – 8 nov',
+    })
   })
 })

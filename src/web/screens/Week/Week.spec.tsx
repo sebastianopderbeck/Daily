@@ -97,4 +97,24 @@ describe('Week', () => {
     expect(window.location.hash).toBe('#/semana/2026-12-14')
     expect(dayBars()[0]).toBe(monday)
   })
+
+  it('keeps the switch and the arrows on a week without data', async () => {
+    window.location.hash = '#/semana/2026-11-02'
+    render(<App />)
+    expect(screen.getByText('No hay datos para esa semana')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Cómo fue tu semana' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Semana' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('checkbox', { name: 'Solo Acme' })).toBeChecked()
+    expect(screen.getByRole('button', { name: 'Semana anterior' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }))
+    expect(window.location.hash).toBe('#/semana/2026-12-07')
+    expect(await screen.findByText('Tiempo con Claude')).toBeInTheDocument()
+  })
+
+  it('goes back to the days from a week without data', async () => {
+    window.location.hash = '#/semana/2026-11-02'
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Día' }))
+    expect(window.location.hash).toBe('#/2026-12-14')
+  })
 })

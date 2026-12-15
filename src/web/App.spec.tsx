@@ -223,6 +223,16 @@ describe('App', () => {
     expect(localStorage.getItem('daily:vista')).not.toBe('semana')
   })
 
+  it('switches from the Monday window to the last week with data', async () => {
+    localStorage.setItem('daily:vista', 'ventana')
+    installDaily(dailyPayload(undefined, undefined, [mondayWindow]))
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Semana' }))
+    expect(window.location.hash).toBe('#/semana/2026-12-07')
+    expect(await screen.findByText('7 – 13 dic')).toBeInTheDocument()
+    expect(screen.queryByText('No hay datos para esa semana')).not.toBeInTheDocument()
+  })
+
   it('lands on the week only once after the Friday run', () => {
     installDaily(dailyPayload(undefined, undefined, [], { landing: 'semana' }))
     const { unmount } = render(<App />)
