@@ -197,4 +197,13 @@ describe('App', () => {
     render(<App />)
     await waitFor(() => expect(document.documentElement).not.toHaveAttribute('data-entrance'))
   })
+
+  it('stays still when choosing the view already shown', async () => {
+    const start = fakeViewTransitions()
+    installDaily()
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Día' }))
+    expect(start).not.toHaveBeenCalled()
+    expect(window.scrollTo).not.toHaveBeenCalled()
+  })
 })

@@ -10,6 +10,7 @@ export const useHashRoute = (defaultRoute: Route): [Route, (route: Route) => voi
   const shownRoute = useRef(route)
 
   const show = useCallback((next: Route): void => {
+    if (routeToHash(next) === routeToHash(shownRoute.current)) return
     const direction = navigationDirection(shownRoute.current, next)
     shownRoute.current = next
     runViewTransition(direction, () => {
@@ -21,8 +22,7 @@ export const useHashRoute = (defaultRoute: Route): [Route, (route: Route) => voi
   useEffect(() => {
     if (!parseHash(window.location.hash)) window.history.replaceState(null, '', routeToHash(defaultRoute))
     const onHashChange = (): void => {
-      const next = currentRoute(defaultRoute)
-      if (routeToHash(next) !== routeToHash(shownRoute.current)) show(next)
+      show(currentRoute(defaultRoute))
     }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
