@@ -20,7 +20,7 @@ describe('ICONSET', () => {
 })
 
 describe('buildIcon', () => {
-  it('renders the padded favicon, scales every size and packs the icns', async () => {
+  it('renders the favicon at 1024, scales every size and packs the icns', async () => {
     const run = recordingRunner()
     expect(await buildIcon(run, faviconPath, '/out/Daily.icns')).toBe(true)
     expect(run.calls.map(({ cmd }) => cmd)).toEqual(['/usr/bin/qlmanage', ...ICONSET.map(() => '/usr/bin/sips'), '/usr/bin/iconutil'])
