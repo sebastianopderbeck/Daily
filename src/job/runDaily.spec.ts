@@ -19,6 +19,7 @@ const config: DailyConfig = {
   monday: { boards: [], inProgressLabel: 'En Desarrollo' },
   binaries: { bun: 'bun', gh: 'gh', git: 'git', claude: 'claude' },
   schedule: DEFAULT_SCHEDULE,
+  weekClose: '18:00',
 }
 
 const sliceOn = (day: DayKey, branch: string, from: string, to: string): BranchSlice => ({

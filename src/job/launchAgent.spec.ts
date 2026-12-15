@@ -72,6 +72,7 @@ const configWith = (schedule: DailyConfig['schedule']): DailyConfig => ({
   monday: { boards: [], inProgressLabel: 'En Desarrollo' },
   binaries: { bun: '/opt/bun/bin/bun', gh: '/opt/gh/bin/gh', git: '/opt/git/bin/git', claude: '/opt/claude/bin/claude' },
   schedule,
+  weekClose: '18:00',
 })
 
 describe('installAgent', () => {
