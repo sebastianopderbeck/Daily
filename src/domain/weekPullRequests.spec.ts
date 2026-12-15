@@ -101,7 +101,7 @@ describe('weekPrPanel', () => {
       key: 'acme/web-app#412',
       meta: 'web-app · 64 archivos',
       when: 'Vie 11 · 3 días',
-      claudeTime: '3 h',
+      claudeTime: '3 h con Claude',
       additions: '+100',
       deletions: '−20',
     })

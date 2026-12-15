@@ -85,6 +85,7 @@ describe('Week', () => {
     render(<App />)
     expect(within(cardOf('Mergeados esta semana')).getByRole('link', { name: '#2214' })).toHaveAttribute('href', merged.url)
     expect(within(cardOf('Mergeados esta semana')).getByText('Modales que faltaban con la design-kit')).toBeInTheDocument()
+    expect(within(cardOf('Mergeados esta semana')).getByText('5 h con Claude')).toBeInTheDocument()
     expect(within(cardOf('Sigue abierto')).getByRole('link', { name: '#2215' })).toHaveAttribute('href', open.url)
     expect(within(cardOf('Sigue abierto')).queryByRole('link', { name: '#2214' })).not.toBeInTheDocument()
   })

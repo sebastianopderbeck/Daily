@@ -90,7 +90,7 @@ export const lineTotals = (prs: PullRequest[]): { additions: string; deletions: 
 const claudeTimeOf = (pr: PullRequest, allTopics: WeekTopic[]): string | null => {
   const matching = allTopics.filter((topic) => prsForBranch([pr], topic.repo, topic.branch).length > 0)
   const ms = unionMs(mergeIntervals(matching.flatMap((topic) => topic.intervals)))
-  return ms > 0 ? formatDuration(ms) : null
+  return ms > 0 ? `${formatDuration(ms)} con Claude` : null
 }
 
 const whenOf = (pr: PullRequest): string => {
