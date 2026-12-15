@@ -12,6 +12,7 @@ import { runDaily, type DailyDeps } from './runDaily'
 import { runWeekClose } from './runWeekClose'
 import { withRunLock } from './runLock'
 import { installAgent, uninstallAgent } from './launchAgent'
+import { installDesktopApp, uninstallDesktopApp, type DesktopApp, type DesktopAppFailure } from './desktopApp'
 import { applySchedule, type ScheduleResult } from './schedule'
 import { formatSchedule } from '../domain/schedule'
 
@@ -65,10 +66,22 @@ const scheduleSummary = ({ schedule, changed, reloaded, siteUpdated }: ScheduleR
   return `[daily] horario: ${formatSchedule(schedule)}${changed ? `${agent}${site}` : ''}`
 }
 
+const appSummary = (app: DesktopApp | DesktopAppFailure): string => {
+  if ('error' in app) return `no pude crear ${app.appPath}: ${app.error}`
+  return `app en ${app.appPath}${app.hasIcon ? '' : ' (sin ícono: no pude generarlo)'}`
+}
+
+const installSummary = (plistPath: string, app: DesktopApp | DesktopAppFailure): string => `[daily] agente instalado en ${plistPath} · ${appSummary(app)}`
+
+const uninstallSummary = (failure: DesktopAppFailure | null): string =>
+  failure ? `[daily] agente desinstalado · no pude borrar ${failure.appPath}: ${failure.error}` : '[daily] agente y app desinstalados'
+
 const main = async (): Promise<void> => {
   const args = parseCliArgs(process.argv.slice(2))
   if (args.command === 'install-agent') {
-    console.log(`[daily] agente instalado en ${await installAgent(nodeRunner, dailyHome(), repoDir)}`)
+    const plistPath = await installAgent(nodeRunner, dailyHome(), repoDir)
+    const app = await installDesktopApp(nodeRunner, dailyHome(), repoDir)
+    console.log(installSummary(plistPath, app))
     return
   }
   if (args.command === 'schedule') {
@@ -79,7 +92,7 @@ const main = async (): Promise<void> => {
   }
   if (args.command === 'uninstall-agent') {
     await uninstallAgent(nodeRunner)
-    console.log('[daily] agente desinstalado')
+    console.log(uninstallSummary(await uninstallDesktopApp()))
     return
   }
   if (args.command === 'semana') return runWeek(args)
