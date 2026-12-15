@@ -52,8 +52,11 @@ const placedIntervals = (topics: Topic[], bounds: TimeRange): PlacedInterval[] =
       }),
   )
 
+const sessionRange = (start: Date, end: Date): string =>
+  formatLocalTime(start) === formatLocalTime(end) ? formatLocalTime(start) : formatTimeRange(start, end)
+
 const sessionTime = ({ startMs, realEndMs }: PlacedInterval): string =>
-  `${formatTimeRange(new Date(startMs), new Date(realEndMs))} · ${formatSessionDuration(realEndMs - startMs)}`
+  `${sessionRange(new Date(startMs), new Date(realEndMs))} · ${formatSessionDuration(realEndMs - startMs)}`
 
 const assignTracks = (intervals: PlacedInterval[]): { interval: PlacedInterval; track: number }[] => {
   const trackEnds: number[] = []

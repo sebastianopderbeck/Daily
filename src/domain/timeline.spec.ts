@@ -80,6 +80,13 @@ describe('buildTimeline', () => {
     expect(short.lanes[0]?.bars[0]?.widthPct).toBe(fiveMinutes.lanes[0]?.bars[0]?.widthPct)
   })
 
+  it('shows a single time for a session that starts and ends in the same minute', () => {
+    const start = at('10:40')
+    const blink = topic({ start: '10:40', end: '10:41', intervals: [{ start, end: new Date(start.getTime() + 20_000) }] })
+    const timeline = buildTimeline([blink], '2026-12-10', fullDay)
+    expect(timeline.lanes[0]?.bars[0]?.time).toBe('10:40 · menos de 1 m')
+  })
+
   it('ends the session time at the end of the strip', () => {
     const late = buildTimeline([topic({ start: '10:30', end: '12:00' })], '2026-12-10', {
       bounds: { start: dayRange('2026-12-10').start, end: at('11:00') },
