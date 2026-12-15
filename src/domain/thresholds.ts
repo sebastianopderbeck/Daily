@@ -20,5 +20,6 @@ export const DEFAULT_RUN_TIMEOUT_MS = 30_000
 export const CLAUDE_TIMEOUT_MS = 2 * MINUTE_MS
 export const BUILD_TIMEOUT_MS = 3 * MINUTE_MS
 export const MONDAY_TIMEOUT_MS = 30_000
+export const MONDAY_ITEMS_PER_QUERY = 100
 
 export const MAX_PARALLEL_SCRIPTS = 3

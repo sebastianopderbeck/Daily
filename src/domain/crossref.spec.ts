@@ -1,4 +1,13 @@
-import { attachPullRequests, isWaitingReview, mondayItemFor, mondayItemIdFromBody, prCommitsWithin, prsWithoutItem } from './crossref'
+import {
+  attachPullRequests,
+  isWaitingReview,
+  itemsNamedBy,
+  missingStoryIds,
+  mondayItemFor,
+  mondayItemIdFromBody,
+  prCommitsWithin,
+  prsWithoutItem,
+} from './crossref'
 import { dayRange } from './days'
 import { at, commitsAt, mondayItem, pr, topic } from './__fixtures__/builders'
 
@@ -41,6 +50,20 @@ describe('mondayItemFor', () => {
     const item = mondayItem({ id: '9' })
     expect(mondayItemFor([pr({ mondayItemId: null }), pr({ mondayItemId: '9' })], [item])).toBe(item)
     expect(mondayItemFor([pr()], [item])).toBeNull()
+  })
+})
+
+describe('missingStoryIds', () => {
+  it('lists once the stories the pull requests name that are not known', () => {
+    const prs = [pr({ mondayItemId: '9' }), pr({ mondayItemId: '1' }), pr({ mondayItemId: '9' }), pr()]
+    expect(missingStoryIds(prs, [mondayItem({ id: '1' })])).toEqual(['9'])
+  })
+})
+
+describe('itemsNamedBy', () => {
+  it('keeps the items some pull request names', () => {
+    const named = mondayItem({ id: '9' })
+    expect(itemsNamedBy([pr({ mondayItemId: '9' })], [named, mondayItem({ id: '8' })])).toEqual([named])
   })
 })
 

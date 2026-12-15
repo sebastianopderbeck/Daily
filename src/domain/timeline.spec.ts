@@ -1,4 +1,5 @@
-import type { DayKey, Topic } from './types'
+import type { DayKey, Timeline, Topic } from './types'
+import type { StoryMark } from './storyMarks'
 import { dayRange } from './days'
 import {
   OTHER_PROJECTS_LANE,
@@ -7,16 +8,24 @@ import {
   buildTimeline,
   dailyLinePct,
   laneRows,
-  laneTone,
   showsBarLabel,
   stripCharts,
   stripLegend,
   visibleStrips,
-  workRepoOrder,
 } from './timeline'
 import { at, topic } from './__fixtures__/builders'
 
 const fullDay = { bounds: dayRange('2026-12-10'), dailyMinutes: 660 }
+
+const mark = (tone: StoryMark['tone'], legend: string, storyName: string | null = null): StoryMark => ({
+  tone,
+  legend,
+  storyName,
+  detail: storyName ? `Story: ${storyName} · ${legend}` : legend,
+})
+
+const review = mark('review', 'Code Review', 'Modales que faltaban')
+const progress = mark('progress', 'En Desarrollo', 'Configuración de tiendas')
 
 const onDay = (base: Topic, day: DayKey, from: string, to: string): Topic => ({
   ...base,
@@ -135,28 +144,31 @@ describe('buildStrips', () => {
     expect(visibleStrips(strips, true).map((strip) => strip.day)).toEqual(['2026-12-10', '2026-12-12', '2026-12-14'])
   })
 
-  it('keeps the color of a repo across strips', () => {
-    const shown = visibleStrips(strips, false).map((strip) => strip.timeline)
-    const order = workRepoOrder(shown)
-    expect(order).toEqual(['acme/web-app', 'acme/api'])
-    expect(shown.map((timeline) => laneRows(timeline, 'ventana', '2026-12-14', order)[0]?.tone)).toEqual(['blue', 'violet'])
+  it('joins the states of every strip in the legend', () => {
+    const charts = stripCharts(
+      strips,
+      false,
+      'ventana',
+      '2026-12-14',
+      new Map([
+        ['j', progress],
+        ['l', progress],
+      ]),
+    )
+    expect(stripLegend(charts)).toEqual([{ key: 'progress:En Desarrollo', label: 'En Desarrollo', tone: 'progress' }])
   })
 
   it('labels each chart by its day when there are several', () => {
-    const charts = stripCharts(strips, false, 'ventana', '2026-12-14')
+    const charts = stripCharts(strips, false, 'ventana', '2026-12-14', new Map())
     expect(charts.map((chart) => [chart.key, chart.label])).toEqual([
       ['2026-12-10', 'Jue 10 dic'],
       ['2026-12-14', 'Lun 14 dic'],
     ])
     expect(charts[0]?.dailyPct).toBe(0)
-    expect(stripLegend(charts).map((lane) => [lane.label, lane.tone])).toEqual([
-      ['web-app', 'blue'],
-      ['api', 'violet'],
-    ])
   })
 
   it('leaves a single chart unlabeled', () => {
-    expect(stripCharts(strips.slice(0, 1), false, 'ventana', '2026-12-14')[0]?.label).toBeNull()
+    expect(stripCharts(strips.slice(0, 1), false, 'ventana', '2026-12-14', new Map())[0]?.label).toBeNull()
   })
 })
 
@@ -166,13 +178,6 @@ describe('axisTicks', () => {
     expect(ticks).toHaveLength(13)
     expect(ticks[3]).toEqual({ hour: 11, label: '11 daily', leftPct: 25, isDaily: true })
     expect(ticks.at(-1)?.leftPct).toBe(100)
-  })
-})
-
-describe('laneTone', () => {
-  it('cycles the work colors and greys out the rest', () => {
-    expect([0, 1, 2, 3].map((index) => laneTone(index, true))).toEqual(['blue', 'violet', 'lilac', 'blue'])
-    expect(laneTone(0, false)).toBe('other')
   })
 })
 
@@ -198,28 +203,66 @@ describe('laneRows', () => {
       { repo: OTHER_PROJECTS_LANE, isWork: false, tracks: 1, bars: [{ topicId: 'x', label: 'Gastos', title: 'Gastos', leftPct: 10, widthPct: 3, track: 0 }] },
     ],
   }
-  const [work, other] = laneRows(timeline, 'dia', '2026-12-10')
+  const [work, other] = laneRows(timeline, 'dia', '2026-12-10', new Map([['t1', review]]))
 
-  it('names a work lane by its repo and links its bars to the topic', () => {
-    expect(work).toMatchObject({ key: 'acme/web-app', label: 'web-app', isWork: true, tone: 'blue', heightPx: 56 })
+  it('paints a work bar with the state of its story', () => {
+    expect(work).toMatchObject({ key: 'acme/web-app', label: 'web-app', isWork: true, heightPx: 56 })
     expect(work?.bars[0]).toEqual({
       key: 't1:67',
       href: '#/2026-12-10/tema/t1',
-      title: 'Modales 16:02–17:25',
-      label: 'Modales',
+      title: 'Modales 16:02–17:25\nStory: Modales que faltaban · Code Review',
+      label: 'Modales que faltaban',
       leftPct: 67,
       widthPct: 12,
       topPx: 30,
+      tone: 'review',
+      legend: 'Code Review',
     })
   })
 
-  it('links the bars of a window to the window topic', () => {
-    expect(laneRows(timeline, 'ventana', '2026-12-14')[0]?.bars[0]?.href).toBe('#/ventana/2026-12-14/tema/t1')
+  it('keeps the topic name on a bar without a story', () => {
+    const [lane] = laneRows(timeline, 'dia', '2026-12-10', new Map([['t1', mark('sin-pr', 'Sin PR')]]))
+    expect(lane?.bars[0]).toMatchObject({ label: 'Modales', title: 'Modales 16:02–17:25\nSin PR', tone: 'sin-pr', legend: 'Sin PR' })
   })
 
-  it('groups the other projects without links or short labels', () => {
-    expect(other).toMatchObject({ label: 'Otros proyectos', isWork: false, tone: 'other', heightPx: 30 })
-    expect(other?.bars[0]).toMatchObject({ href: null, label: '' })
+  it('shows a bar without a mark as without state', () => {
+    const [lane] = laneRows(timeline, 'dia', '2026-12-10', new Map())
+    expect(lane?.bars[0]).toMatchObject({ label: 'Modales', title: 'Modales 16:02–17:25\nStory sin datos en Monday', tone: 'neutral', legend: 'Sin estado' })
+  })
+
+  it('links the bars of a window to the window topic', () => {
+    expect(laneRows(timeline, 'ventana', '2026-12-14', new Map())[0]?.bars[0]?.href).toBe('#/ventana/2026-12-14/tema/t1')
+  })
+
+  it('keeps the other projects grey and out of the legend', () => {
+    expect(other).toMatchObject({ label: 'Otros proyectos', isWork: false, heightPx: 30 })
+    expect(other?.bars[0]).toMatchObject({ href: null, label: '', title: 'Gastos', tone: 'other', legend: null })
+  })
+})
+
+describe('stripLegend', () => {
+  const bar = (topicId: string, leftPct: number) => ({ topicId, label: topicId, title: topicId, leftPct, widthPct: 5, track: 0 })
+  const timeline: Timeline = {
+    startHour: 8,
+    endHour: 20,
+    dailyMinutes: 660,
+    lanes: [
+      { repo: 'acme/web-app', isWork: true, tracks: 1, bars: [bar('a', 0), bar('b', 10), bar('c', 20), bar('d', 30), bar('e', 40), bar('f', 50)] },
+      { repo: OTHER_PROJECTS_LANE, isWork: false, tracks: 1, bars: [bar('x', 60)] },
+    ],
+  }
+  const marks = new Map([
+    ['a', mark('sin-pr', 'Sin PR')],
+    ['b', review],
+    ['c', mark('neutral', 'Sin estado')],
+    ['d', mark('neutral', 'En Espera de Producto')],
+    ['e', progress],
+    ['f', review],
+  ])
+
+  it('lists once the states shown, in order', () => {
+    const charts = stripCharts([{ day: '2026-12-10', timeline, timelineAll: timeline }], true, 'dia', '2026-12-10', marks)
+    expect(stripLegend(charts).map((entry) => entry.label)).toEqual(['En Desarrollo', 'Code Review', 'En Espera de Producto', 'Sin estado', 'Sin PR'])
   })
 })
 

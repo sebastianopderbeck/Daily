@@ -118,6 +118,8 @@ export const sampleDayFile = (overrides: Partial<DayFile> = {}): DayFile => {
     pullRequests: { open: [pr()], mergedToday: [], fetchedAt: '2026-12-11T13:55:00.000Z', error: null },
     monday: {
       items: [mondayItem()],
+      linkedItems: [],
+      linkedError: null,
       boardUrl: 'https://x.monday.com/boards/1',
       inProgressLabel: 'En Desarrollo',
       fetchedAt: '2026-12-11T13:55:00.000Z',

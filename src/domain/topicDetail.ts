@@ -1,5 +1,6 @@
 import type { DayFile, MondayItem, PullRequest, Topic } from './types'
 import { attachPullRequests, mondayItemFor } from './crossref'
+import { knownItems } from './topicStories'
 import { groupCommits } from './commitGroups'
 import { formatCount } from './durations'
 import { prStateLabel, prVariant, type StatusVariant } from './statusVariant'
@@ -64,4 +65,4 @@ export const topicPullRequests = (file: DayFile, topic: Topic): TopicPullRequest
     deletions: `−${formatCount(pr.deletions)}`,
   }))
 
-export const topicMonday = (file: DayFile, topic: Topic): MondayItem | null => mondayItemFor(prsOf(file, topic), file.monday.items)
+export const topicMonday = (file: DayFile, topic: Topic): MondayItem | null => mondayItemFor(prsOf(file, topic), knownItems(file.monday))

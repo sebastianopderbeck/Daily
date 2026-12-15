@@ -13,6 +13,7 @@ import Icon from '../../components/Icon/Icon'
 import SummaryHeader from './SummaryHeader'
 import ScriptCard from './ScriptCard'
 import StatTiles from './StatTiles'
+import { storyMarks } from '../../../domain/storyMarks'
 import TimelineCard from './TimelineCard'
 import ScheduleCard from './ScheduleCard'
 import TopicsTable from './TopicsTable'
@@ -36,6 +37,7 @@ const Summary = ({ file, previousDay, nextDay, onNavigate, onSwitchPeriod, sched
   const rows = useMemo(() => topicRows(file, showOthers), [file, showOthers])
   const prs = useMemo(() => prPanel(file), [file])
   const monday = useMemo(() => mondayPanel(file), [file])
+  const marks = useMemo(() => storyMarks(file), [file])
   const generatedAt = new Date(file.generatedAt)
   const footer = `Sesiones leídas de ~/.claude/projects, PRs de GitHub y tu sprint de Monday. Generado el ${fullDayLabel(dayKeyOf(generatedAt))} a las ${formatLocalTime(generatedAt)}.`
 
@@ -62,6 +64,7 @@ const Summary = ({ file, previousDay, nextDay, onNavigate, onSwitchPeriod, sched
               period={file.kind}
               day={file.day}
               strips={file.strips}
+              marks={marks}
               showOthers={showOthers}
               hiddenText={hiddenSessionsText(file.stats, file.workLabel, showOthers)}
               onToggleOthers={toggleOthers}

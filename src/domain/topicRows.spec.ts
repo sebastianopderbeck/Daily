@@ -14,7 +14,15 @@ const file = sampleDayFile({
     fetchedAt: '',
     error: null,
   },
-  monday: { items: [mondayItem({ id: '1', status: 'En review' })], boardUrl: null, inProgressLabel: 'En Desarrollo', fetchedAt: '', error: null },
+  monday: {
+    items: [mondayItem({ id: '1', status: 'En review' })],
+    linkedItems: [],
+    linkedError: null,
+    boardUrl: null,
+    inProgressLabel: 'En Desarrollo',
+    fetchedAt: '',
+    error: null,
+  },
 })
 
 describe('topicRows', () => {
@@ -37,6 +45,22 @@ describe('topicRows', () => {
     expect(rows[0]?.monday).toEqual({ kind: 'item', label: 'En review', variant: 'review', url: 'https://x.monday.com/boards/1/pulses/1' })
     expect(rows[1]?.monday).toEqual({ kind: 'none' })
     expect(rows[2]?.monday).toEqual({ kind: 'missing' })
+  })
+})
+
+describe('topicRows with linked stories', () => {
+  it('resolves the Monday column with a linked story', () => {
+    const linked = mondayItem({ id: '77', status: 'Code Review', url: 'https://x.monday.com/boards/1/pulses/77' })
+    const withLinked = sampleDayFile({
+      pullRequests: { open: [pr({ mondayItemId: '77' })], mergedToday: [], fetchedAt: '', error: null },
+      monday: { ...sampleDayFile().monday, linkedItems: [linked] },
+    })
+    expect(topicRows(withLinked, false)[0]?.monday).toEqual({ kind: 'item', label: 'Code Review', variant: 'review', url: linked.url })
+  })
+
+  it('leaves the Monday column empty for a story Monday did not return', () => {
+    const unknown = sampleDayFile({ pullRequests: { open: [pr({ mondayItemId: '99' })], mergedToday: [], fetchedAt: '', error: null } })
+    expect(topicRows(unknown, false)[0]?.monday).toEqual({ kind: 'none' })
   })
 })
 

@@ -4,7 +4,7 @@ import type { DayFile } from '../../../domain/types'
 import { dayRange } from '../../../domain/days'
 import { DEFAULT_SCHEDULE } from '../../../domain/schedule'
 import { dayStrip } from '../../../domain/timeline'
-import { sampleDayFile, topic } from '../../../domain/__fixtures__/builders'
+import { mondayItem, pr, sampleDayFile, topic } from '../../../domain/__fixtures__/builders'
 import Summary from './Summary'
 
 const topics = [
@@ -19,6 +19,12 @@ const dayFile = (overrides: Partial<DayFile> = {}): DayFile =>
     script: { ayer: ['Migré los modales (#2214)'], hoy: ['Sigo con Tiendas'], necesito: [], source: 'claude' },
     ...overrides,
   })
+
+const timelineCard = (): HTMLElement => {
+  const card = screen.getByRole('heading', { name: 'Tu día con Claude' }).closest('section')
+  if (!card) throw new Error('Falta la tarjeta del timeline')
+  return card
+}
 
 const renderSummary = (file: DayFile = dayFile()) =>
   render(
@@ -67,7 +73,11 @@ describe('Summary', () => {
   })
 
   it('shows the Monday error in its panel', () => {
-    renderSummary(dayFile({ monday: { items: [], boardUrl: null, inProgressLabel: 'En Desarrollo', fetchedAt: '', error: 'Falta el token' } }))
+    renderSummary(
+      dayFile({
+        monday: { items: [], linkedItems: [], linkedError: null, boardUrl: null, inProgressLabel: 'En Desarrollo', fetchedAt: '', error: 'Falta el token' },
+      }),
+    )
     expect(screen.getByText('Monday no respondió: Falta el token')).toBeInTheDocument()
   })
 
@@ -92,6 +102,24 @@ describe('Summary', () => {
       }),
     )
     expect(screen.getAllByText('No hubo sesiones de trabajo este día').length).toBeGreaterThan(0)
+  })
+
+  it('paints the timeline with the state of the story', () => {
+    renderSummary(
+      dayFile({
+        pullRequests: { open: [pr({ mondayItemId: '77' })], mergedToday: [], fetchedAt: '', error: null },
+        monday: { ...sampleDayFile().monday, linkedItems: [mondayItem({ id: '77', name: 'Modales que faltaban', status: 'Code Review' })] },
+      }),
+    )
+    const bar = within(timelineCard()).getByRole('link', { name: 'Modales que faltaban' })
+    expect(bar).toHaveAttribute('href', '#/2026-12-10/tema/w')
+    expect(bar).toHaveAttribute('title', 'Modales a la design-kit · 16:02–17:25\nStory: Modales que faltaban · Code Review')
+    expect(within(timelineCard()).getByText('Code Review')).toBeInTheDocument()
+  })
+
+  it('says the timeline has no GitHub data when GitHub failed', () => {
+    renderSummary(dayFile({ pullRequests: { open: [], mergedToday: [], fetchedAt: '', error: 'gh: not logged in' } }))
+    expect(within(timelineCard()).getByText('Sin datos de GitHub')).toBeInTheDocument()
   })
 
   it('links each topic to its detail', () => {

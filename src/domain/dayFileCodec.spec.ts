@@ -18,6 +18,13 @@ describe('dayFileCodec', () => {
     expect(decoded.generatedAt).toBe(sample.generatedAt)
   })
 
+  it('reads a file saved before the linked stories', () => {
+    const { linkedItems: _linkedItems, linkedError: _linkedError, ...monday } = sample.monday
+    const old = decodeDayFile(JSON.stringify({ ...sample, monday }))
+    expect(old.monday.linkedItems).toEqual([])
+    expect(old.monday.linkedError).toBeNull()
+  })
+
   it('reads a file saved before periods', () => {
     const { kind: _kind, range: _range, dailyAt: _dailyAt, strips: _strips, ...rest } = sample
     const legacyTimeline = { startHour: 8, endHour: 20, dailyPct: 25, lanes: [] }

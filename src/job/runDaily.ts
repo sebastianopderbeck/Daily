@@ -11,7 +11,7 @@ import { advanceCoverage, dayKeyOf, dayRange, daysToGenerate } from '../domain/d
 import { dailyAtOn, dailyMinutesOn, isLateRun, targetDaily } from '../domain/schedule'
 import { dailyWindow, windowStatusOf, windowsToGenerate } from '../domain/dailyWindows'
 import { buildTopics, computeStats, isDefaultBranch, type ResolvedSession } from '../domain/topics'
-import { attachPullRequests, isWaitingReview, prCommitsWithin } from '../domain/crossref'
+import { attachPullRequests, isWaitingReview, itemsNamedBy, missingStoryIds, prCommitsWithin } from '../domain/crossref'
 import { buildStrips, dayStrip } from '../domain/timeline'
 import { ruleNecesito, ruleScript } from '../domain/ruleScript'
 import { buildScriptInput, scriptTopicsFor } from '../domain/scriptInput'
@@ -32,6 +32,7 @@ export interface DailyDeps {
   commitsOn: (repo: RepoRef, branch: string, range: TimeRange) => Promise<Commit[]>
   fetchPullRequests: typeof fetchPullRequests
   fetchMonday: () => Promise<{ items: MondayItem[]; boardUrl: string | null }>
+  fetchLinkedStories: (ids: string[]) => Promise<MondayItem[]>
   writeScript: typeof writeScript
   open: (url: string) => Promise<void>
   log: (line: string) => void
@@ -50,6 +51,11 @@ interface GithubResult {
 interface MondayResult {
   items: MondayItem[]
   boardUrl: string | null
+  error: string | null
+}
+
+interface LinkedStories {
+  items: MondayItem[]
   error: string | null
 }
 
@@ -117,6 +123,17 @@ const fetchMonday = async (deps: DailyDeps): Promise<MondayResult> =>
     (error: unknown) => ({ items: [], boardUrl: null, error: messageOf(error) }),
   )
 
+const periodPrs = ({ github }: CollectedPeriod): PullRequest[] => [...github.open, ...github.mergedToday]
+
+const fetchLinkedStories = async (deps: DailyDeps, collected: CollectedPeriod[], monday: MondayResult): Promise<LinkedStories> => {
+  const ids = missingStoryIds(collected.flatMap(periodPrs), monday.items)
+  if (ids.length === 0) return { items: [], error: null }
+  return deps.fetchLinkedStories(ids).then(
+    (items) => ({ items, error: null }),
+    (error: unknown) => ({ items: [], error: messageOf(error) }),
+  )
+}
+
 const periodLabel = ({ kind, key }: Period): string => (kind === 'ventana' ? `ventana ${key}` : key)
 
 const scriptTopicsOf = (collected: CollectedPeriod, topicsByDay: Map<DayKey, Topic[]>): Topic[] =>
@@ -153,7 +170,14 @@ const scriptFor = async (
   }
 }
 
-const buildPeriodFile = (deps: DailyDeps, collected: CollectedPeriod, monday: MondayResult, written: WrittenScript, now: Date): DayFile => {
+const buildPeriodFile = (
+  deps: DailyDeps,
+  collected: CollectedPeriod,
+  monday: MondayResult,
+  linked: LinkedStories,
+  written: WrittenScript,
+  now: Date,
+): DayFile => {
   const { kind, key, range, sessions, topics, github } = collected
   const { schedule } = deps.config
   const fetchedAt = now.toISOString()
@@ -169,7 +193,15 @@ const buildPeriodFile = (deps: DailyDeps, collected: CollectedPeriod, monday: Mo
     topics,
     strips: isWindow ? buildStrips(topics, range, (day) => dailyMinutesOn(schedule, day)) : [dayStrip(topics, key, range, dailyMinutesOn(schedule, key))],
     pullRequests: { open: github.open, mergedToday: github.mergedToday, fetchedAt, error: github.error },
-    monday: { items: monday.items, boardUrl: monday.boardUrl, inProgressLabel: deps.config.monday.inProgressLabel, fetchedAt, error: monday.error },
+    monday: {
+      items: monday.items,
+      linkedItems: itemsNamedBy(periodPrs(collected), linked.items),
+      linkedError: linked.error,
+      boardUrl: monday.boardUrl,
+      inProgressLabel: deps.config.monday.inProgressLabel,
+      fetchedAt,
+      error: monday.error,
+    },
     script: written.script,
     topicSummaries: written.topicSummaries,
   }
@@ -204,6 +236,7 @@ export const runDaily = async (
 
   const monday = await fetchMonday(deps)
   const collected = await Promise.all(periodsFor(deps, days, windows).map((period) => collectPeriod(deps, period)))
+  const linked = await fetchLinkedStories(deps, collected, monday)
   const topicsByDay = new Map(collected.filter((item) => item.kind === 'dia').map((item) => [item.key, item.topics]))
   const written = await mapWithLimit(collected, MAX_PARALLEL_SCRIPTS, async (item) => ({
     item,
@@ -212,9 +245,9 @@ export const runDaily = async (
 
   const results: { day: DayKey; ok: boolean }[] = []
   for (const { item, written: script } of written) {
-    const file = buildPeriodFile(deps, item, monday, script, now)
+    const file = buildPeriodFile(deps, item, monday, linked, script, now)
     await (item.kind === 'ventana' ? writeWindowFile(deps.home, file) : writeDayFile(deps.home, file))
-    const errors = [item.github.error, monday.error].filter((error): error is string => error !== null)
+    const errors = [item.github.error, monday.error, linked.error].filter((error): error is string => error !== null)
     errors.forEach((error) => deps.log(`[daily] ${periodLabel(item)}: ${error}`))
     deps.log(`[daily] ${periodLabel(item)}: ${item.topics.length} temas, texto ${script.script.source}`)
     if (item.kind === 'dia') results.push({ day: item.key, ok: errors.length === 0 })

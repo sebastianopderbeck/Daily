@@ -12,8 +12,11 @@ interface StoredTimeline {
   lanes: TimelineLane[]
 }
 
-export type StoredDayFile = Omit<DayFile, 'kind' | 'range' | 'dailyAt' | 'strips'> &
+type StoredMonday = Omit<DayFile['monday'], 'linkedItems' | 'linkedError'> & Partial<Pick<DayFile['monday'], 'linkedItems' | 'linkedError'>>
+
+export type StoredDayFile = Omit<DayFile, 'kind' | 'range' | 'dailyAt' | 'strips' | 'monday'> &
   Partial<Pick<DayFile, 'kind' | 'range' | 'dailyAt' | 'strips'>> & {
+    monday: StoredMonday
     timeline?: StoredTimeline
     timelineAll?: StoredTimeline
   }
@@ -25,8 +28,9 @@ export const toStoredFile = (file: DayFile): StoredDayFile => {
   return file.kind === 'dia' && strip ? { ...file, timeline: strip.timeline, timelineAll: strip.timelineAll } : file
 }
 
-export const fromStoredFile = ({ timeline, timelineAll, kind = 'dia', range, dailyAt = null, strips, ...file }: StoredDayFile): DayFile => ({
+export const fromStoredFile = ({ timeline, timelineAll, kind = 'dia', range, dailyAt = null, strips, monday, ...file }: StoredDayFile): DayFile => ({
   ...file,
+  monday: { ...monday, linkedItems: monday.linkedItems ?? [], linkedError: monday.linkedError ?? null },
   kind,
   range: range ?? dayRange(file.day),
   dailyAt,

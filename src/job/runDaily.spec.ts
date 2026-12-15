@@ -82,6 +82,7 @@ const setup = ({
     commitsOn: async () => [],
     fetchPullRequests: async () => ({ open: [pr()], mergedToday: [] }),
     fetchMonday: async () => ({ items: [mondayItem()], boardUrl: 'https://x.monday.com/boards/1' }),
+    fetchLinkedStories: async () => [],
     writeScript: async ({ input }) => {
       scriptInputs.push(input)
       return { script: { ayer: ['dicho por claude'], hoy: [], necesito: [], source: 'claude' }, topicSummaries: {} }
@@ -119,6 +120,44 @@ describe('runDaily', () => {
     const { deps, readDay, readState } = setup({ overrides: { fetchMonday: async () => Promise.reject(new Error('Monday: Not Authenticated')) } })
     expect((await runDaily(deps, {})).opened).toMatch(/index\.html$/)
     expect(readDay('2026-12-11').monday.error).toBe('Monday: Not Authenticated')
+    expect(readState().lastCovered).toBe('2026-12-10')
+  })
+
+  it('saves the stories its pull requests name', async () => {
+    const asked: string[][] = []
+    const { deps, readDay } = setup({
+      overrides: {
+        fetchPullRequests: async () => ({ open: [pr({ mondayItemId: '77' })], mergedToday: [] }),
+        fetchLinkedStories: async (ids) => {
+          asked.push(ids)
+          return [mondayItem({ id: '77' }), mondayItem({ id: '78' })]
+        },
+      },
+    })
+    await runDaily(deps, {})
+    expect(asked).toEqual([['77']])
+    expect(readDay('2026-12-11').monday.linkedItems.map((item) => item.id)).toEqual(['77'])
+  })
+
+  it('does not ask Monday for stories it already has', async () => {
+    const fetchLinkedStories = vi.fn(async () => [])
+    const { deps } = setup({
+      overrides: { fetchPullRequests: async () => ({ open: [pr({ mondayItemId: '1' })], mergedToday: [] }), fetchLinkedStories },
+    })
+    await runDaily(deps, {})
+    expect(fetchLinkedStories).not.toHaveBeenCalled()
+  })
+
+  it('keeps the state when the linked stories fail', async () => {
+    const { deps, readDay, readState } = setup({
+      overrides: {
+        fetchPullRequests: async () => ({ open: [pr({ mondayItemId: '77' })], mergedToday: [] }),
+        fetchLinkedStories: async () => Promise.reject(new Error('Monday: timeout')),
+      },
+    })
+    await runDaily(deps, {})
+    expect(readDay('2026-12-11').monday.linkedError).toBe('Monday: timeout')
+    expect(readDay('2026-12-11').monday.error).toBeNull()
     expect(readState().lastCovered).toBe('2026-12-10')
   })
 

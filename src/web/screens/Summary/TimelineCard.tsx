@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import type { DayKey, DayStrip, PeriodKind } from '../../../domain/types'
-import { stripCharts, stripLegend, type AxisTick, type BarRow, type LaneRow, type LaneTone } from '../../../domain/timeline'
+import type { StoryMark } from '../../../domain/storyMarks'
+import { stripCharts, stripLegend, type AxisTick, type BarRow, type BarTone, type LaneRow } from '../../../domain/timeline'
 import Card from '../../components/Card/Card'
 import Icon from '../../components/Icon/Icon'
 import styles from './TimelineCard.module.css'
@@ -11,6 +12,7 @@ interface TimelineCardProps {
   period: PeriodKind
   day: DayKey
   strips: DayStrip[]
+  marks: Map<string, StoryMark>
   showOthers: boolean
   hiddenText: string | null
   onToggleOthers: () => void
@@ -25,7 +27,6 @@ interface TimelineChartProps {
 
 interface TimelineBarProps {
   bar: BarRow
-  tone: LaneTone
 }
 
 interface DailyLineProps {
@@ -38,16 +39,19 @@ interface HiddenFooterProps {
   onToggle: () => void
 }
 
-const toneClasses = (tone: LaneTone): string =>
+const toneClasses = (tone: BarTone): string =>
   clsx({
-    [styles.blue]: tone === 'blue',
-    [styles.violet]: tone === 'violet',
-    [styles.lilac]: tone === 'lilac',
+    [styles.progress]: tone === 'progress',
+    [styles.review]: tone === 'review',
+    [styles.done]: tone === 'done',
+    [styles.neutral]: tone === 'neutral',
+    [styles.missing]: tone === 'missing',
+    [styles.sinPr]: tone === 'sin-pr',
     [styles.other]: tone === 'other',
   })
 
-const TimelineBar = ({ bar, tone }: TimelineBarProps) => {
-  const className = clsx(styles.bar, toneClasses(tone))
+const TimelineBar = ({ bar }: TimelineBarProps) => {
+  const className = clsx(styles.bar, toneClasses(bar.tone))
   const style = { left: `${bar.leftPct}%`, width: `${bar.widthPct}%`, top: bar.topPx }
   if (!bar.href) {
     return (
@@ -107,7 +111,7 @@ const TimelineChart = ({ label, ticks, lanes, dailyPct }: TimelineChartProps) =>
           <div className={styles.lane} style={{ height: lane.heightPx }}>
             <DailyLine pct={dailyPct} />
             {lane.bars.map((bar) => (
-              <TimelineBar key={bar.key} bar={bar} tone={lane.tone} />
+              <TimelineBar key={bar.key} bar={bar} />
             ))}
           </div>
         </div>
@@ -116,16 +120,16 @@ const TimelineChart = ({ label, ticks, lanes, dailyPct }: TimelineChartProps) =>
   </div>
 )
 
-const TimelineCard = ({ title, emptyText, period, day, strips, showOthers, hiddenText, onToggleOthers }: TimelineCardProps) => {
-  const charts = stripCharts(strips, showOthers, period, day)
+const TimelineCard = ({ title, emptyText, period, day, strips, marks, showOthers, hiddenText, onToggleOthers }: TimelineCardProps) => {
+  const charts = stripCharts(strips, showOthers, period, day, marks)
   const legend = stripLegend(charts)
 
   const legendNode = (
     <>
-      {legend.map((lane) => (
-        <span key={lane.key} className={styles.legendItem}>
-          <span className={clsx(styles.swatch, toneClasses(lane.tone))} />
-          {lane.label}
+      {legend.map((entry) => (
+        <span key={entry.key} className={styles.legendItem}>
+          <span className={clsx(styles.swatch, toneClasses(entry.tone))} />
+          {entry.label}
         </span>
       ))}
     </>

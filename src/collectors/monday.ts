@@ -1,4 +1,4 @@
-import { MONDAY_TIMEOUT_MS } from '../domain/thresholds'
+import { MONDAY_ITEMS_PER_QUERY, MONDAY_TIMEOUT_MS } from '../domain/thresholds'
 import type { MondayItem } from '../domain/types'
 import type { MondayBoardConfig } from './config'
 import type { Runner } from './run'
@@ -17,6 +17,19 @@ interface MondayRawItem {
   id: string
   name: string
   column_values: ColumnValue[]
+}
+
+interface MondayLinkedItem {
+  id: string
+  name: string
+  board: { id: string }
+  group: { title: string }
+  column_values: ColumnValue[]
+}
+
+interface MondayAccount {
+  personId: string
+  base: string
 }
 
 interface MondayGroup {
@@ -42,6 +55,10 @@ const ITEMS_QUERY = `query ($ids: [ID!], $groupIds: [String], $columns: [String!
     id
     groups(ids: $groupIds) { id title items_page(limit: 500) { items { id name column_values(ids: $columns) { id text ... on PeopleValue { persons_and_teams { id kind } } } } } }
   }
+}`
+
+const LINKED_ITEMS_QUERY = `query ($ids: [ID!], $columns: [String!], $limit: Int, $activeOnly: Boolean) {
+  items(ids: $ids, limit: $limit, exclude_nonactive: $activeOnly) { id name board { id } group { title } column_values(ids: $columns) { id text } }
 }`
 
 export const readMondayToken = async (run: Runner): Promise<string> => {
@@ -72,7 +89,17 @@ const isAssignedToMe = (item: MondayRawItem, board: MondayBoardConfig, personId:
   return (column.persons_and_teams ?? []).some((entry) => String(entry.id) === personId)
 }
 
-const statusOf = (item: MondayRawItem, columnId: string): string => item.column_values.find((column) => column.id === columnId)?.text ?? ''
+const statusOf = (item: { column_values: ColumnValue[] }, columnId: string): string => item.column_values.find((column) => column.id === columnId)?.text ?? ''
+
+const accountOf = async (fetchImpl: typeof fetch, token: string): Promise<MondayAccount> => {
+  const { me } = await query<{ me: { id: number | string; account: { slug: string } } }>(fetchImpl, token, ME_QUERY)
+  return { personId: String(me.id), base: `https://${me.account.slug}.monday.com/boards` }
+}
+
+const chunksOf = (ids: string[]): string[][] =>
+  Array.from({ length: Math.ceil(ids.length / MONDAY_ITEMS_PER_QUERY) }, (_, index) =>
+    ids.slice(index * MONDAY_ITEMS_PER_QUERY, (index + 1) * MONDAY_ITEMS_PER_QUERY),
+  )
 
 export const fetchMondayItems = async ({
   token,
@@ -83,9 +110,7 @@ export const fetchMondayItems = async ({
   boards: MondayBoardConfig[]
   fetchImpl?: typeof fetch
 }): Promise<{ items: MondayItem[]; boardUrl: string | null }> => {
-  const { me } = await query<{ me: { id: number | string; account: { slug: string } } }>(fetchImpl, token, ME_QUERY)
-  const personId = String(me.id)
-  const base = `https://${me.account.slug}.monday.com/boards`
+  const { personId, base } = await accountOf(fetchImpl, token)
   const perBoard = await Promise.all(
     boards.map(async (board) => {
       const { boards: found } = await query<{ boards: { id: string; groups: { id: string; title: string }[] }[] }>(fetchImpl, token, GROUPS_QUERY, {
@@ -113,4 +138,38 @@ export const fetchMondayItems = async ({
   )
   const [firstBoard] = boards
   return { items: perBoard.flat(), boardUrl: firstBoard ? `${base}/${firstBoard.id}` : null }
+}
+
+export const fetchMondayItemsByIds = async ({
+  token,
+  boards,
+  ids,
+  fetchImpl = fetch,
+}: {
+  token: string
+  boards: MondayBoardConfig[]
+  ids: string[]
+  fetchImpl?: typeof fetch
+}): Promise<MondayItem[]> => {
+  if (ids.length === 0) return []
+  const { base } = await accountOf(fetchImpl, token)
+  const statusColumns = new Map(boards.map((board) => [board.id, board.statusColumnId]))
+  const columns = [...new Set(statusColumns.values())]
+  const pages = await Promise.all(
+    chunksOf(ids).map((page) =>
+      query<{ items: MondayLinkedItem[] }>(fetchImpl, token, LINKED_ITEMS_QUERY, { ids: page, columns, limit: page.length, activeOnly: true }),
+    ),
+  )
+  return pages.flatMap(({ items }) =>
+    items.map((item) => {
+      const statusColumn = statusColumns.get(item.board.id)
+      return {
+        id: item.id,
+        name: item.name,
+        status: statusColumn ? statusOf(item, statusColumn) : '',
+        group: item.group.title,
+        url: `${base}/${item.board.id}/pulses/${item.id}`,
+      }
+    }),
+  )
 }
