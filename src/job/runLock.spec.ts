@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { withRunLock } from './runLock'
@@ -37,19 +37,26 @@ describe('withRunLock', () => {
     expect(existsSync(nested)).toBe(true)
   })
 
-  it('runs two simultaneous calls one after the other', async () => {
+  it('runs two overlapping calls one after the other', async () => {
     const events: string[] = []
-    const run = (name: string) =>
+    let signalAStarted: () => void = () => undefined
+    const aStarted = new Promise<void>((resolve) => {
+      signalAStarted = resolve
+    })
+    const run = (name: string, onStart: () => void) =>
       withRunLock(
         home,
         async () => {
           events.push(`${name}-start`)
+          onStart()
           await new Promise((resolve) => setTimeout(resolve, 30))
           events.push(`${name}-end`)
         },
         { pollMs: 5, isAlive: () => true },
       )
-    await Promise.all([run('a'), run('b')])
+    const first = run('a', signalAStarted)
+    await aStarted
+    await Promise.all([first, run('b', () => undefined)])
     expect(events).toEqual(['a-start', 'a-end', 'b-start', 'b-end'])
   })
 
@@ -79,5 +86,33 @@ describe('withRunLock', () => {
       }),
     ).rejects.toThrow('boom')
     expect(existsSync(lockPath)).toBe(false)
+  })
+
+  it('never leaves temp files behind and the lock holds the full pid while the task runs', async () => {
+    let filesDuringTask: string[] = []
+    await withRunLock(home, async () => {
+      filesDuringTask = await readdir(home)
+    })
+    expect(filesDuringTask).toEqual(['run.lock'])
+    expect(await readdir(home)).toEqual([])
+  })
+
+  it('leaves no temp files after waiting on a stale lock', async () => {
+    await writeFile(lockPath, '')
+    await withRunLock(home, async () => undefined, { isAlive: () => true, pollMs: 5 })
+    expect(await readdir(home)).toEqual([])
+  })
+
+  it('does not remove a lock that now holds another pid when the task finishes', async () => {
+    await withRunLock(home, async () => {
+      await writeFile(lockPath, '777')
+    })
+    expect(await readFile(lockPath, 'utf8')).toBe('777')
+  })
+
+  it('puts back a live lock found after moving it aside', async () => {
+    await writeFile(lockPath, '12345')
+    await expect(withRunLock(home, async () => 'never', { isAlive: (pid) => pid === 12345, timeoutMs: 30, pollMs: 5 })).rejects.toThrow(TIMEOUT_MESSAGE)
+    expect(await readdir(home)).toEqual(['run.lock'])
   })
 })

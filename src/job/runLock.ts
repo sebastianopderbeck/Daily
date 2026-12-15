@@ -1,4 +1,5 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { link, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { RUN_LOCK_POLL_MS, RUN_LOCK_TIMEOUT_MS } from '../domain/thresholds'
 
@@ -24,24 +25,61 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 
 const isFileExistsError = (error: unknown): boolean => (error as NodeJS.ErrnoException).code === 'EEXIST'
 
-const readHolderPid = async (lockPath: string): Promise<number | null> => {
+const parsePid = (content: string): number | null => {
+  const pid = Number(content.trim())
+  return Number.isInteger(pid) && pid > 0 ? pid : null
+}
+
+const readPid = async (path: string): Promise<number | null> => {
   try {
-    const content = (await readFile(lockPath, 'utf8')).trim()
-    const pid = Number(content)
-    return Number.isInteger(pid) && pid > 0 ? pid : null
+    return parsePid(await readFile(path, 'utf8'))
   } catch {
     return null
   }
 }
 
-const tryAcquire = async (lockPath: string): Promise<boolean> => {
+const uniquePath = (lockPath: string): string => `${lockPath}.${process.pid}.${randomUUID()}`
+
+const linkIgnoringContention = async (source: string, target: string): Promise<boolean> => {
   try {
-    await writeFile(lockPath, String(process.pid), { flag: 'wx' })
+    await link(source, target)
     return true
   } catch (error) {
     if (isFileExistsError(error)) return false
     throw error
   }
+}
+
+const tryAcquire = async (lockPath: string): Promise<boolean> => {
+  const tempPath = uniquePath(lockPath)
+  await writeFile(tempPath, String(process.pid))
+  try {
+    return await linkIgnoringContention(tempPath, lockPath)
+  } finally {
+    await rm(tempPath, { force: true })
+  }
+}
+
+const moveAside = async (lockPath: string, stalePath: string): Promise<boolean> => {
+  try {
+    await rename(lockPath, stalePath)
+    return true
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
+    throw error
+  }
+}
+
+const breakStaleLock = async (lockPath: string, isAlive: (pid: number) => boolean): Promise<void> => {
+  const stalePath = uniquePath(lockPath)
+  if (!(await moveAside(lockPath, stalePath))) return
+  const pid = await readPid(stalePath)
+  if (pid !== null && isAlive(pid)) await linkIgnoringContention(stalePath, lockPath)
+  await rm(stalePath, { force: true })
+}
+
+const releaseOwnLock = async (lockPath: string): Promise<void> => {
+  if ((await readPid(lockPath)) === process.pid) await rm(lockPath, { force: true })
 }
 
 export const withRunLock = async <T>(home: string, task: () => Promise<T>, options: RunLockOptions = {}): Promise<T> => {
@@ -51,18 +89,18 @@ export const withRunLock = async <T>(home: string, task: () => Promise<T>, optio
   const deadline = Date.now() + timeoutMs
 
   while (!(await tryAcquire(lockPath))) {
-    const holder = await readHolderPid(lockPath)
+    if (Date.now() >= deadline) throw new Error(TIMEOUT_MESSAGE)
+    const holder = await readPid(lockPath)
     if (holder === null || !isAlive(holder)) {
-      await rm(lockPath, { force: true })
+      await breakStaleLock(lockPath, isAlive)
       continue
     }
-    if (Date.now() >= deadline) throw new Error(TIMEOUT_MESSAGE)
     await sleep(pollMs)
   }
 
   try {
     return await task()
   } finally {
-    await rm(lockPath, { force: true })
+    await releaseOwnLock(lockPath)
   }
 }
