@@ -1,0 +1,51 @@
+.colTopic {
+  width: 36%;
+}
+
+.weekTable .row > * {
+  vertical-align: middle;
+}
+
+.row:hover {
+  background: var(--color-surface-subtle);
+}
+
+.weekTable .rest td {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.marks {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.mark,
+.markOn {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--color-border);
+}
+
+.markOn {
+  background: var(--color-blue);
+}
+
+@media (forced-colors: active) {
+  .mark,
+  .markOn {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+
+  .markOn {
+    background: CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .row {
+    transition: background-color 150ms ease-out;
+  }
+}

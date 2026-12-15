@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { DailySchedule } from '../domain/types'
-import { DEFAULT_SCHEDULE, parseSchedule, scheduleError } from '../domain/schedule'
+import type { DailySchedule, DailyTime } from '../domain/types'
+import { DEFAULT_SCHEDULE, parseDailyTime, parseSchedule, scheduleError } from '../domain/schedule'
+import { DEFAULT_WEEK_CLOSE } from '../domain/weekClose'
 
 export interface MondayBoardConfig {
   id: string
@@ -24,6 +25,7 @@ export interface DailyConfig {
   monday: { boards: MondayBoardConfig[]; inProgressLabel: string }
   binaries: DailyBinaries
   schedule: DailySchedule
+  weekClose: DailyTime | null
 }
 
 type JsonRecord = Record<string, unknown>
@@ -63,6 +65,13 @@ const parseScheduleField = (value: unknown): DailySchedule => {
   return parsed.schedule
 }
 
+const parseWeekClose = (value: unknown): DailyTime | null => {
+  if (value === undefined) return DEFAULT_WEEK_CLOSE
+  if (value === null) return null
+  if (typeof value !== 'string' || parseDailyTime(value) === null) throw missing('weekClose')
+  return value
+}
+
 export const parseConfig = (raw: unknown): DailyConfig => {
   if (!isRecord(raw)) throw missing('raíz')
   const { workOwners, monday } = raw
@@ -74,6 +83,7 @@ export const parseConfig = (raw: unknown): DailyConfig => {
     monday: { boards: monday.boards.map(parseBoard), inProgressLabel: requireString(monday, 'inProgressLabel', 'monday.inProgressLabel') },
     binaries: parseBinaries(raw.binaries),
     schedule: parseScheduleField(raw.schedule),
+    weekClose: parseWeekClose(raw.weekClose),
   }
 }
 

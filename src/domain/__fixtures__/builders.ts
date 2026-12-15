@@ -152,3 +152,11 @@ export const sampleWindowFile = (overrides: Partial<DayFile> = {}): DayFile => {
     ...overrides,
   })
 }
+
+export const topicOn = (day: DayKey, from: string, to: string, overrides: Partial<Topic> = {}): Topic => ({
+  ...topic({ start: from, end: to }),
+  start: at(from, day),
+  end: at(to, day),
+  intervals: [{ start: at(from, day), end: at(to, day) }],
+  ...overrides,
+})

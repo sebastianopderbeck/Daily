@@ -44,6 +44,22 @@ describe('loadConfig', () => {
     ).rejects.toThrow('assigneeColumnId')
   })
 
+  it('defaults weekClose to 18:00', async () => {
+    expect((await loadConfig(homeWith(validConfig))).weekClose).toBe('18:00')
+  })
+
+  it('keeps a null weekClose', async () => {
+    expect((await loadConfig(homeWith({ ...validConfig, weekClose: null }))).weekClose).toBeNull()
+  })
+
+  it('reads a valid weekClose', async () => {
+    expect((await loadConfig(homeWith({ ...validConfig, weekClose: '17:30' }))).weekClose).toBe('17:30')
+  })
+
+  it('rejects an invalid weekClose', async () => {
+    await expect(loadConfig(homeWith({ ...validConfig, weekClose: '25:00' }))).rejects.toThrow('config.json: falta o es inválido "weekClose"')
+  })
+
   it('defaults the schedule to 11:00 every weekday', async () => {
     expect((await loadConfig(homeWith(validConfig))).schedule).toEqual(DEFAULT_SCHEDULE)
   })

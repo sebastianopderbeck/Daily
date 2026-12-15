@@ -1,8 +1,8 @@
-import clsx from 'clsx'
-import type { DayFile, DayKey, PeriodKind } from '../../../domain/types'
+import type { DayFile, DayKey, RoutePeriod } from '../../../domain/types'
 import type { Route } from '../../../domain/navigation'
-import { PERIOD_OPTIONS, periodNavLabel, periodTitle, summaryEyebrow } from '../../../domain/periodLabels'
+import { periodNavLabel, periodTitle, summaryEyebrow } from '../../../domain/periodLabels'
 import Icon from '../../components/Icon/Icon'
+import PeriodSwitch from '../../components/PeriodSwitch/PeriodSwitch'
 import styles from './SummaryHeader.module.css'
 
 interface SummaryHeaderProps {
@@ -13,29 +13,8 @@ interface SummaryHeaderProps {
   onlyWork: boolean
   onToggleOnlyWork: () => void
   onNavigate: (route: Route) => void
-  onSwitchPeriod: (period: PeriodKind) => void
+  onSwitchPeriod: (period: RoutePeriod) => void
 }
-
-interface PeriodSwitchProps {
-  current: PeriodKind
-  onSwitch: (period: PeriodKind) => void
-}
-
-const PeriodSwitch = ({ current, onSwitch }: PeriodSwitchProps) => (
-  <div role="group" aria-label="Vista" className={styles.periodSwitch}>
-    {PERIOD_OPTIONS.map(({ kind, label }) => (
-      <button
-        key={kind}
-        type="button"
-        aria-pressed={kind === current}
-        className={clsx(styles.periodOption, { [styles.periodOptionActive]: kind === current })}
-        onClick={() => onSwitch(kind)}
-      >
-        {label}
-      </button>
-    ))}
-  </div>
-)
 
 const SummaryHeader = ({ file, subtitle, previousDay, nextDay, onlyWork, onToggleOnlyWork, onNavigate, onSwitchPeriod }: SummaryHeaderProps) => (
   <header className={styles.header}>

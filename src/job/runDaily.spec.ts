@@ -1,103 +1,16 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { cpSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
-import type { BranchSlice, DailySchedule, DayFile, DayKey, RepoRef, TimeRange } from '../domain/types'
-import type { DailyConfig } from '../collectors/config'
-import type { SessionFile } from '../collectors/sessions'
-import type { ScriptInput } from '../domain/scriptInput'
-import { dayKeyOf, dayRange } from '../domain/days'
+import type { DayFile, DayKey, WeekSnapshots } from '../domain/types'
+import { dayRange } from '../domain/days'
 import { DEFAULT_SCHEDULE } from '../domain/schedule'
-import { decodeDayFile } from '../domain/dayFileCodec'
 import { at, mondayItem, pr, sampleWindowFile, session } from '../domain/__fixtures__/builders'
 import { OTHER_PROJECTS_LANE } from '../domain/timeline'
 import { runDaily, type DailyDeps } from './runDaily'
 import { writeWindowFile } from './site'
-
-const config: DailyConfig = {
-  workOwners: ['acme'],
-  workLabel: 'Acme',
-  monday: { boards: [], inProgressLabel: 'En Desarrollo' },
-  binaries: { bun: 'bun', gh: 'gh', git: 'git', claude: 'claude' },
-  schedule: DEFAULT_SCHEDULE,
-}
-
-const sliceOn = (day: DayKey, branch: string, from: string, to: string): BranchSlice => ({
-  branch,
-  start: at(from, day),
-  end: at(to, day),
-  prompts: 2,
-  toolUses: 4,
-  intervals: [{ start: at(from, day), end: at(to, day) }],
-})
-
-const workSession = (id: string, day: DayKey, title: string): SessionFile => ({
-  session: session(id, [sliceOn(day, 'feat/x', '16:02', '17:25')], { title, cwd: '/w/web-app' }),
-  projectDir: '-w-web-app',
-})
-
-const personalSession = (id: string, day: DayKey): SessionFile => ({
-  session: session(id, [sliceOn(day, 'main', '10:00', '11:00')], { title: 'Gastos', cwd: '/w/side-project' }),
-  projectDir: '-w-side-project',
-})
-
-const REPOS: Record<string, RepoRef> = {
-  '/w/web-app': { owner: 'acme', name: 'web-app', root: '/w/web-app', isWorktree: false },
-  '/w/side-project': { owner: 'mio', name: 'side-project', root: '/w/side-project', isWorktree: false },
-}
-
-interface Setup {
-  sessionsByDay?: Record<DayKey, SessionFile[]>
-  now?: string
-  lastCovered?: DayKey | null
-  schedule?: DailySchedule
-  overrides?: Partial<DailyDeps>
-}
+import { jobSetup as setup, personalSession, sliceOn, workSession } from './__fixtures__/jobSetup'
 
 const storedWindow = (day: DayKey, overrides: Partial<DayFile> = {}): DayFile =>
   sampleWindowFile({ day, range: { start: at('11:00', day), end: at('11:00', day) }, generatedAt: `${day}T13:55:00.000Z`, ...overrides })
-
-const setup = ({
-  sessionsByDay = { '2026-12-11': [workSession('s1', '2026-12-11', 'Modales')] },
-  now = '2026-12-14T13:55:00Z',
-  lastCovered = '2026-12-10',
-  schedule = DEFAULT_SCHEDULE,
-  overrides = {},
-}: Setup = {}) => {
-  const home = mkdtempSync(join(tmpdir(), 'daily-home-'))
-  const distDir = mkdtempSync(join(tmpdir(), 'daily-dist-'))
-  writeFileSync(join(distDir, 'index.html'), '<!doctype html>')
-  if (lastCovered) writeFileSync(join(home, 'state.json'), JSON.stringify({ lastCovered }))
-  const scriptInputs: ScriptInput[] = []
-  const opened: string[] = []
-  const deps: DailyDeps = {
-    home,
-    projectsDir: '/no/importa',
-    distDir,
-    repoDir: '/w/Daily',
-    now: () => new Date(now),
-    run: async () => ({ code: 0, stdout: '', stderr: '' }),
-    config: { ...config, schedule },
-    readSessionDays: async (_dir: string, range: TimeRange) => sessionsByDay[dayKeyOf(range.start)] ?? [],
-    resolveRepo: async (cwd) => REPOS[cwd ?? ''] ?? { owner: 'local', name: 'x', root: null, isWorktree: false },
-    commitsOn: async () => [],
-    fetchPullRequests: async () => ({ open: [pr()], mergedToday: [] }),
-    fetchMonday: async () => ({ items: [mondayItem()], boardUrl: 'https://x.monday.com/boards/1' }),
-    fetchLinkedStories: async () => [],
-    writeScript: async ({ input }) => {
-      scriptInputs.push(input)
-      return { script: { ayer: ['dicho por claude'], hoy: [], necesito: [], source: 'claude' }, topicSummaries: {} }
-    },
-    open: async (url) => {
-      opened.push(url)
-    },
-    log: () => undefined,
-    ...overrides,
-  }
-  const readDay = (day: DayKey) => decodeDayFile(readFileSync(join(home, 'data', `${day}.json`), 'utf8'))
-  const readWindow = (day: DayKey) => decodeDayFile(readFileSync(join(home, 'data', 'ventanas', `${day}.json`), 'utf8'))
-  const readState = () => JSON.parse(readFileSync(join(home, 'state.json'), 'utf8')) as { lastCovered: DayKey | null }
-  return { deps, home, scriptInputs, opened, readDay, readWindow, readState }
-}
 
 describe('runDaily', () => {
   it('on Monday generates Friday through Sunday, advances the state and opens Friday', async () => {
@@ -373,5 +286,63 @@ describe('runDaily', () => {
     await runDaily(deps, {})
     expect(calls).toBeGreaterThan(3)
     expect(peak).toBeLessThanOrEqual(3)
+  })
+
+  describe('Monday snapshots', () => {
+    it('writes the week file with the first and latest snapshot equal on Monday', async () => {
+      const { deps, home } = setup()
+      await runDaily(deps, {})
+      const week = JSON.parse(readFileSync(join(home, 'data', 'semanas', '2026-12-14.json'), 'utf8')) as WeekSnapshots
+      expect(week.week).toBe('2026-12-14')
+      expect(week.inicio.takenAt).toBe('2026-12-14T13:55:00.000Z')
+      expect(week.cierre.takenAt).toBe(week.inicio.takenAt)
+      expect(week.inicio.items).toHaveLength(1)
+    })
+
+    it('a later run in the same week changes only the latest snapshot', async () => {
+      const first = setup()
+      await runDaily(first.deps, {})
+      const second = setup({ now: '2026-12-16T13:55:00Z' })
+      cpSync(join(first.home, 'data', 'semanas'), join(second.home, 'data', 'semanas'), { recursive: true })
+      await runDaily(second.deps, {})
+      const week = JSON.parse(readFileSync(join(second.home, 'data', 'semanas', '2026-12-14.json'), 'utf8')) as WeekSnapshots
+      expect(week.inicio.takenAt).toBe('2026-12-14T13:55:00.000Z')
+      expect(week.cierre.takenAt).toBe('2026-12-16T13:55:00.000Z')
+    })
+
+    it('writes no snapshot when Monday fails', async () => {
+      const { deps, home } = setup({ overrides: { fetchMonday: async () => Promise.reject(new Error('Monday: Not Authenticated')) } })
+      await runDaily(deps, {})
+      expect(existsSync(join(home, 'data', 'semanas'))).toBe(false)
+    })
+
+    it('rewrites a corrupt week file of the current week and still writes the day files', async () => {
+      const { deps, home, readDay } = setup()
+      mkdirSync(join(home, 'data', 'semanas'), { recursive: true })
+      writeFileSync(join(home, 'data', 'semanas', '2026-12-14.json'), '{rota')
+      await runDaily(deps, {})
+      const week = JSON.parse(readFileSync(join(home, 'data', 'semanas', '2026-12-14.json'), 'utf8')) as WeekSnapshots
+      expect(week.inicio.takenAt).toBe(week.cierre.takenAt)
+      expect(readDay('2026-12-11').day).toBe('2026-12-11')
+      expect(readFileSync(join(home, 'site', 'data.js'), 'utf8')).toContain('"weeks":{"2026-12-14":')
+    })
+
+    it('leaves a corrupt older week file out of data.js', async () => {
+      const { deps, home } = setup()
+      mkdirSync(join(home, 'data', 'semanas'), { recursive: true })
+      writeFileSync(join(home, 'data', 'semanas', '2026-12-07.json'), 'no es json')
+      await runDaily(deps, {})
+      const dataJs = readFileSync(join(home, 'site', 'data.js'), 'utf8')
+      expect(dataJs).not.toContain('"2026-12-07":{"week"')
+      expect(dataJs).toContain('"weeks":{"2026-12-14":')
+    })
+
+    it('publishes the weeks in data.js without a landing', async () => {
+      const { deps, home } = setup()
+      await runDaily(deps, {})
+      const dataJs = readFileSync(join(home, 'site', 'data.js'), 'utf8')
+      expect(dataJs).toContain('"weeks":{"2026-12-14":')
+      expect(dataJs).not.toContain('"landing"')
+    })
   })
 })

@@ -1,7 +1,7 @@
 import type { DayFile, Timeline, TimelineLane } from './types'
 import { dayRange } from './days'
 
-const DATE_KEYS = new Set(['start', 'end', 'at', 'createdAt', 'mergedAt', 'first', 'last', 'dailyAt'])
+const DATE_KEYS = new Set(['start', 'end', 'at', 'createdAt', 'mergedAt', 'first', 'last', 'dailyAt', 'takenAt'])
 const LEGACY_DAILY_MINUTES = 660
 
 interface StoredTimeline {

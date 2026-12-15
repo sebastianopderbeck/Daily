@@ -28,6 +28,16 @@ describe('parseCliArgs', () => {
     expect(parseCliArgs(['schedule'])).toEqual({ command: 'schedule', noOpen: false, scheduled: false, scheduleArgs: [] })
   })
 
+  it('reads the week close command with --scheduled and --no-open', () => {
+    expect(parseCliArgs(['semana', '--scheduled'])).toEqual({ command: 'semana', noOpen: false, scheduled: true, scheduleArgs: [] })
+    expect(parseCliArgs(['semana', '--no-open']).noOpen).toBe(true)
+  })
+
+  it('rejects --day with the week close command', () => {
+    expect(() => parseCliArgs(['semana', '--day', '2026-12-11'])).toThrow('--day no va con semana')
+    expect(() => parseCliArgs(['--day', '2026-12-11', 'semana'])).toThrow('--day no va con semana')
+  })
+
   it('rejects a malformed day', () => {
     expect(() => parseCliArgs(['--day', '10/12'])).toThrow('--day')
   })

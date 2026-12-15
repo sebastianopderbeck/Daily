@@ -1,0 +1,15 @@
+.repo1 {
+  --color-tono: var(--color-repo-1);
+}
+
+.repo2 {
+  --color-tono: var(--color-repo-2);
+}
+
+.repo3 {
+  --color-tono: var(--color-repo-3);
+}
+
+.other {
+  --color-tono: var(--color-other);
+}

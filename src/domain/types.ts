@@ -148,6 +148,8 @@ export interface Timeline {
 
 export type PeriodKind = 'dia' | 'ventana'
 
+export type RoutePeriod = PeriodKind | 'semana'
+
 export interface DayStrip {
   day: DayKey
   timeline: Timeline
@@ -168,4 +170,18 @@ export interface DayFile {
   monday: { items: MondayItem[]; linkedItems: MondayItem[]; linkedError: string | null; boardUrl: string | null; inProgressLabel: string } & SourceStatus
   script: DailyScript
   topicSummaries: Record<string, string>
+}
+
+export interface MondaySnapshot {
+  takenAt: Date
+  items: MondayItem[]
+  linkedItems: MondayItem[]
+}
+
+export type Landing = 'semana'
+
+export interface WeekSnapshots {
+  week: DayKey
+  inicio: MondaySnapshot
+  cierre: MondaySnapshot
 }

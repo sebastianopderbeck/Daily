@@ -18,6 +18,8 @@ El resumen tiene dos vistas, y un switch "Día | Daily a daily" arriba pasa de u
 - **Día**: lo que hiciste en un día calendario, de 00:00 a 23:59.
 - **Daily a daily**: todo lo que hiciste desde la daily anterior hasta esta (por ejemplo, del viernes a las 11:00 al lunes a las 11:00), que es justo lo que no contaste todavía. Tiene su propio texto para la daily y una franja de la línea de tiempo por cada día con trabajo. Las flechas ‹ › pasan de una daily a la otra.
 
+Una tercera tab, **Semana** (`#/semana/<lunes>`), junta la semana de lunes a domingo: tiempo por día, por repo, qué salió, temas de la semana, PRs y lo que se movió en Monday. Un segundo agente de launchd corre los viernes a las 18:00 (hora de Argentina), arma lo que falte de la semana con el texto por reglas (sin Claude), guarda la foto de Monday de esa semana y abre la página en "Semana". Cada corrida cae en "Semana" una sola vez: si recargás la página o la abrís desde `Daily.app`, vuelve a tu vista de siempre. No avanza el estado: la próxima corrida de la daily rehace esos días con Claude.
+
 Nada de lo tuyo vive en el repo: config, datos, página generada y logs quedan en `~/.daily/`, y el token de Monday en el Llavero.
 
 ## Requisitos
@@ -57,6 +59,7 @@ Nada de lo tuyo vive en el repo: config, datos, página generada y logs quedan e
    | `monday.boards[].assigneeLabel` | Opcional. Si la asignación está en una columna de estado o de texto (por ejemplo una columna "Dev" con nombres), la etiqueta que te corresponde. |
    | `monday.inProgressLabel` | El estado que significa "lo estoy haciendo"; esos items salen en "Hoy". |
    | `schedule` | Opcional. La hora de tu daily por día, de `lun` a `vie`, en formato `HH:MM` (hora de Argentina); `null` si ese día no hay daily. Sin este campo, de lunes a viernes a las 11:00. Si lo cambiás a mano, corré `bun run install-agent` para reprogramar el agente (o usá `bun run daily schedule`, que lo hace solo). |
+   | `weekClose` | Opcional. La hora del cierre del viernes, en formato `"HH:MM"` (hora de Argentina), o `null` para no tener agente de la semana. Sin este campo, `"18:00"`. Después de cambiarlo, corré `bun run install-agent`. |
 
    Para ver los IDs de las columnas, en el tablero abrí el menú de la columna → Settings → "Customize column"; el ID aparece al pie. También podés usar el [API playground](https://monday.com/developers/v2/try-it-yourself) con `query { boards(ids: <id>) { columns { id title type } } }`.
 
@@ -67,7 +70,7 @@ Nada de lo tuyo vive en el repo: config, datos, página generada y logs quedan e
    bun run install-agent
    ```
 
-   `install-agent` guarda en la config las rutas absolutas de `bun`, `gh`, `git` y `claude`, construye la página y registra el agente `com.sebastianopderbeck.daily` para que corra 5 minutos antes de cada daily (con el horario por defecto, de lunes a viernes a las 10:55). Si la Mac estaba dormida, corre al despertarse; si eso pasa más de una hora después de la daily, genera los datos pero no abre el navegador.
+   `install-agent` guarda en la config las rutas absolutas de `bun`, `gh`, `git` y `claude`, construye la página y registra los agentes `com.sebastianopderbeck.daily` y `com.sebastianopderbeck.daily-semana` (este último solo si `weekClose` no es `null`). El primero corre 5 minutos antes de cada daily (con el horario por defecto, de lunes a viernes a las 10:55). Si la Mac estaba dormida, corre al despertarse; si eso pasa más de una hora después de la daily, genera los datos pero no abre el navegador.
 
    También deja un `Daily.app` en el Escritorio que abre la página tal como quedó la última vez, sin generar nada. Si todavía no hay página, te avisa.
 
@@ -90,11 +93,15 @@ También lo podés armar desde la página: la card "Horario de la daily", al pie
 bun run daily                    # genera los días que falten hasta ayer y abre la página
 bun run daily --no-open          # igual, sin abrir el navegador
 bun run daily --day 2026-12-10   # regenera un día puntual y la ventana de la daily de ese día
+bun run daily semana             # arma lo que va de la semana hasta ahora y la abre en "Semana"
+bun run daily semana --no-open   # igual, sin abrir el navegador
 ```
+
+`semana` no avanza el estado: la próxima corrida de la daily rehace con Claude los días que armó. Como la del viernes, cae en "Semana" una sola vez por corrida. Las corridas toman un lock (`~/.daily/run.lock`) para no pisarse entre sí; el de una corrida que quedó cortada (por ejemplo, al apagar la Mac) se descarta solo.
 
 Cada corrida también arma la ventana "daily a daily" de la próxima daily y rehace hasta 4 ventanas anteriores que hayan quedado incompletas (por ejemplo, si la Mac estuvo apagada o GitHub no respondió).
 
-Los logs del agente quedan en `~/.daily/logs/daily.log`. Para correrlo ya mismo con launchd:
+Los logs de los agentes quedan en `~/.daily/logs/daily.log`. Para correrlo ya mismo con launchd:
 
 ```sh
 launchctl kickstart gui/$(id -u)/com.sebastianopderbeck.daily
@@ -110,12 +117,12 @@ bun install
 bun run install-agent
 ```
 
-`install-agent` vuelve a construir la página, reprograma el agente con tu horario y rehace el `Daily.app`.
+`install-agent` vuelve a construir la página, reprograma los agentes con tus horarios y rehace el `Daily.app`.
 
 ## Desinstalar
 
 ```sh
-bun run uninstall-agent
+bun run uninstall-agent   # saca los dos agentes
 rm -rf ~/.daily
 security delete-generic-password -s daily-monday
 ```

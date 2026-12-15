@@ -71,10 +71,11 @@ describe('topicWhen', () => {
 })
 
 describe('PERIOD_OPTIONS', () => {
-  it('offers the day and the window views in order', () => {
+  it('offers the day, the window and the week views in order', () => {
     expect(PERIOD_OPTIONS.map(({ kind, label }) => [kind, label])).toEqual([
       ['dia', 'Día'],
       ['ventana', 'Daily a daily'],
+      ['semana', 'Semana'],
     ])
   })
 })

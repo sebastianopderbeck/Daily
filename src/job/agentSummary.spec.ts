@@ -1,0 +1,48 @@
+import { installSummary, uninstallSummary } from './agentSummary'
+
+const app = { appPath: '/u/Desktop/Daily.app', hasIcon: true }
+
+describe('installSummary', () => {
+  it('names both agents and the app', () => {
+    expect(installSummary({ plistPath: '/a/daily.plist', weekPlistPath: '/a/daily-semana.plist' }, app)).toBe(
+      '[daily] agente instalado en /a/daily.plist · agente de la semana en /a/daily-semana.plist · app en /u/Desktop/Daily.app',
+    )
+  })
+
+  it('leaves the Friday agent out when it is not installed', () => {
+    expect(installSummary({ plistPath: '/a/daily.plist', weekPlistPath: null }, app)).toBe(
+      '[daily] agente instalado en /a/daily.plist · app en /u/Desktop/Daily.app',
+    )
+  })
+
+  it('says when the app has no icon', () => {
+    expect(installSummary({ plistPath: '/a/daily.plist', weekPlistPath: null }, { ...app, hasIcon: false })).toBe(
+      '[daily] agente instalado en /a/daily.plist · app en /u/Desktop/Daily.app (sin ícono: no pude generarlo)',
+    )
+  })
+
+  it('says when the app could not be created', () => {
+    expect(installSummary({ plistPath: '/a/daily.plist', weekPlistPath: '/a/daily-semana.plist' }, { appPath: '/u/Desktop/Daily.app', error: 'EACCES' })).toBe(
+      '[daily] agente instalado en /a/daily.plist · agente de la semana en /a/daily-semana.plist · no pude crear /u/Desktop/Daily.app: EACCES',
+    )
+  })
+})
+
+describe('uninstallSummary', () => {
+  it('names the Friday agent when it was removed', () => {
+    expect(uninstallSummary({ weekAgent: true }, null)).toBe('[daily] agente, agente de la semana y app desinstalados')
+  })
+
+  it('names only the daily agent when there was no Friday agent', () => {
+    expect(uninstallSummary({ weekAgent: false }, null)).toBe('[daily] agente y app desinstalados')
+  })
+
+  it('says when the app could not be removed', () => {
+    expect(uninstallSummary({ weekAgent: true }, { appPath: '/u/Desktop/Daily.app', error: 'EPERM' })).toBe(
+      '[daily] agente y agente de la semana desinstalados · no pude borrar /u/Desktop/Daily.app: EPERM',
+    )
+    expect(uninstallSummary({ weekAgent: false }, { appPath: '/u/Desktop/Daily.app', error: 'EPERM' })).toBe(
+      '[daily] agente desinstalado · no pude borrar /u/Desktop/Daily.app: EPERM',
+    )
+  })
+})

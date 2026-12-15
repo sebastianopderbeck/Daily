@@ -1,0 +1,80 @@
+.periodSwitch {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  padding: 3px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.periodOption {
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+  border-radius: calc(var(--radius-sm) - 3px);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.periodOption:hover {
+  color: var(--color-ink);
+}
+
+.periodSwitch::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  position-anchor: --periodo-activo;
+  inset-block-start: anchor(self-start);
+  inset-block-end: anchor(self-end);
+  inset-inline-start: anchor(self-start);
+  inset-inline-end: anchor(self-end);
+  background: var(--color-blue);
+  border-radius: calc(var(--radius-sm) - 3px);
+}
+
+.periodOptionActive {
+  anchor-name: --periodo-activo;
+}
+
+.periodOptionActive,
+.periodOptionActive:hover {
+  color: var(--color-surface);
+}
+
+@media (forced-colors: active) {
+  .periodSwitch::before {
+    background: Highlight;
+  }
+
+  .periodOptionActive,
+  .periodOptionActive:hover {
+    color: HighlightText;
+  }
+}
+
+@supports not (anchor-name: --periodo-activo) {
+  .periodSwitch::before {
+    content: none;
+  }
+
+  .periodOptionActive,
+  .periodOptionActive:hover {
+    background: var(--color-blue);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .periodSwitch::before {
+    transition: inset 200ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  :global(html:active-view-transition-type(cambio)) .periodSwitch {
+    view-transition-name: periodo;
+  }
+}

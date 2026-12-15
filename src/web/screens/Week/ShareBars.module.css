@@ -1,0 +1,83 @@
+.rows {
+  display: grid;
+  grid-template-columns: 8.5em minmax(0, 1fr) minmax(8.5em, auto);
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--color-surface-subtle);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--color-tono);
+  transform-origin: left;
+  scale: calc(var(--relleno) / 100) 1;
+}
+
+.numbers {
+  color: var(--color-ink-soft);
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.mergeado {
+  --color-tono: var(--color-success);
+}
+
+.abierto {
+  --color-tono: var(--color-warning);
+}
+
+.sinPr {
+  --color-tono: var(--color-other);
+}
+
+.empty {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-muted);
+}
+
+@media (forced-colors: active) {
+  .fill {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}
+
+@keyframes crecer-ancho {
+  from {
+    scale: 0 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fill {
+    animation: crecer-ancho 300ms cubic-bezier(0.2, 0, 0, 1) backwards;
+    transition: scale 300ms cubic-bezier(0.2, 0, 0, 1);
+  }
+}
