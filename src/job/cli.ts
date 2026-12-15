@@ -10,6 +10,7 @@ import { writeScript } from '../collectors/claudeScript'
 import { parseCliArgs, type CliArgs } from './args'
 import { runDaily } from './runDaily'
 import { installAgent, uninstallAgent } from './launchAgent'
+import { installDesktopApp, uninstallDesktopApp, type DesktopApp } from './desktopApp'
 import { applySchedule, type ScheduleResult } from './schedule'
 import { formatSchedule } from '../domain/schedule'
 
@@ -53,10 +54,15 @@ const scheduleSummary = ({ schedule, changed, reloaded, siteUpdated }: ScheduleR
   return `[daily] horario: ${formatSchedule(schedule)}${changed ? `${agent}${site}` : ''}`
 }
 
+const installSummary = (plistPath: string, { appPath, hasIcon }: DesktopApp): string =>
+  `[daily] agente instalado en ${plistPath} · app en ${appPath}${hasIcon ? '' : ' (sin ícono: no pude generarlo)'}`
+
 const main = async (): Promise<void> => {
   const args = parseCliArgs(process.argv.slice(2))
   if (args.command === 'install-agent') {
-    console.log(`[daily] agente instalado en ${await installAgent(nodeRunner, dailyHome(), repoDir)}`)
+    const plistPath = await installAgent(nodeRunner, dailyHome(), repoDir)
+    const app = await installDesktopApp(nodeRunner, dailyHome(), repoDir)
+    console.log(installSummary(plistPath, app))
     return
   }
   if (args.command === 'schedule') {
@@ -66,7 +72,8 @@ const main = async (): Promise<void> => {
   }
   if (args.command === 'uninstall-agent') {
     await uninstallAgent(nodeRunner)
-    console.log('[daily] agente desinstalado')
+    await uninstallDesktopApp()
+    console.log('[daily] agente y app desinstalados')
     return
   }
   return runJob(args)
