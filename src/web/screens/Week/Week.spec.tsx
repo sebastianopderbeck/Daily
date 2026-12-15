@@ -117,4 +117,13 @@ describe('Week', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Día' }))
     expect(window.location.hash).toBe('#/2026-12-14')
   })
+
+  it('explains what came out of the time when the week had no work', () => {
+    const quiet = sampleDayFile({ day: '2026-11-04', topics: [], stats: { ...sampleDayFile().stats, sessions: 0, prompts: 0, activeMs: 0 } })
+    installDaily(dailyPayload([quiet, ...week, nextMonday]))
+    window.location.hash = '#/semana/2026-11-02'
+    render(<App />)
+    expect(within(cardOf('Qué salió de ese tiempo')).getByText('No hubo sesiones de trabajo esta semana')).toBeInTheDocument()
+    expect(within(cardOf('Qué salió de ese tiempo')).queryByRole('listitem')).not.toBeInTheDocument()
+  })
 })

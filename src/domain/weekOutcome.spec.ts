@@ -36,9 +36,12 @@ describe('weekOutcome', () => {
     expect(rows[2]?.pct).toBe(100)
   })
 
-  it('returns three rows at 0 when there is no time', () => {
-    const rows = weekOutcome([], [])
-    expect(rows.map((row) => row.pct)).toEqual([0, 0, 0])
-    expect(rows.map((row) => row.pctLabel)).toEqual(['0 %', '0 %', '0 %'])
+  it('returns no rows when there is no time', () => {
+    expect(weekOutcome([], [])).toEqual([])
+  })
+
+  it('keeps the three rows when only one category has time', () => {
+    const rows = weekOutcome(topicsOf(topicOn(day, '09:00', '10:00', { branch: 'main' })), [])
+    expect(summary(rows)).toEqual(['Mergeado 0 m 0 %', 'Sigue abierto 0 m 0 %', 'Sin PR 1 h 100 %'])
   })
 })

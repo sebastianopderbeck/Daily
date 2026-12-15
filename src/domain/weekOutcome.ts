@@ -33,6 +33,7 @@ export const weekOutcome = (topics: WeekTopic[], prs: PullRequest[]): OutcomeRow
     const own = topics.filter((topic) => outcomeOf(topic, prs) === id)
     return { id, label, ms: unionMs(mergeIntervals(own.flatMap((topic) => topic.intervals))) }
   })
+  if (times.every(({ ms }) => ms === 0)) return []
   const pcts = percentagesOf(times.map(({ ms }) => ms))
   return times.map(({ id, label, ms }, index) => {
     const pct = pcts[index] ?? 0
