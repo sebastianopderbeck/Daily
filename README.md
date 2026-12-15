@@ -18,7 +18,7 @@ El resumen tiene dos vistas, y un switch "Día | Daily a daily" arriba pasa de u
 - **Día**: lo que hiciste en un día calendario, de 00:00 a 23:59.
 - **Daily a daily**: todo lo que hiciste desde la daily anterior hasta esta (por ejemplo, del viernes a las 11:00 al lunes a las 11:00), que es justo lo que no contaste todavía. Tiene su propio texto para la daily y una franja de la línea de tiempo por cada día con trabajo. Las flechas ‹ › pasan de una daily a la otra.
 
-Una tercera tab, **Semana** (`#/semana/<lunes>`), junta la semana de lunes a viernes: tiempo por día, por repo, qué salió, temas de la semana, PRs y, los lunes, "lo que se movió". Un segundo agente de launchd corre los viernes a las 18:00 (hora de Argentina), arma lo que falte de la semana con el texto por reglas (sin Claude), guarda la foto de esa semana y abre la página en "Semana" una sola vez. No avanza el estado: la corrida de la mañana siguiente rehace esos días con Claude.
+Una tercera tab, **Semana** (`#/semana/<lunes>`), junta la semana de lunes a domingo: tiempo por día, por repo, qué salió, temas de la semana, PRs y lo que se movió en Monday. Un segundo agente de launchd corre los viernes a las 18:00 (hora de Argentina), arma lo que falte de la semana con el texto por reglas (sin Claude), guarda la foto de Monday de esa semana y abre la página en "Semana". Cada corrida cae en "Semana" una sola vez: si recargás la página o la abrís desde `Daily.app`, vuelve a tu vista de siempre. No avanza el estado: la próxima corrida de la daily rehace esos días con Claude.
 
 Nada de lo tuyo vive en el repo: config, datos, página generada y logs quedan en `~/.daily/`, y el token de Monday en el Llavero.
 
@@ -97,7 +97,7 @@ bun run daily semana             # arma lo que va de la semana hasta ahora y la 
 bun run daily semana --no-open   # igual, sin abrir el navegador
 ```
 
-`semana` no avanza el estado: la próxima corrida de la daily rehace con Claude los días que armó. Las corridas toman un lock (`~/.daily/run.lock`) para no pisarse entre sí.
+`semana` no avanza el estado: la próxima corrida de la daily rehace con Claude los días que armó. Como la del viernes, cae en "Semana" una sola vez por corrida. Las corridas toman un lock (`~/.daily/run.lock`) para no pisarse entre sí; el de una corrida que quedó cortada (por ejemplo, al apagar la Mac) se descarta solo.
 
 Cada corrida también arma la ventana "daily a daily" de la próxima daily y rehace hasta 4 ventanas anteriores que hayan quedado incompletas (por ejemplo, si la Mac estuvo apagada o GitHub no respondió).
 
