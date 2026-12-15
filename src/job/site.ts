@@ -40,18 +40,24 @@ export const readRecentDayFiles = async (home: string): Promise<DayFile[]> => re
 
 export const readRecentWindowFiles = async (home: string): Promise<DayFile[]> => readRecentFilesIn(windowsDir(home))
 
-const WEEK_FILE = /^\d{4}-\d{2}-\d{2}\.json$/
-
 const readWeekSnapshots = async (path: string): Promise<WeekSnapshots | null> => {
-  const json = await readFile(path, 'utf8').catch(() => null)
-  return json === null ? null : (JSON.parse(json, reviveDates) as WeekSnapshots)
+  const json = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return null
+    throw error
+  })
+  if (json === null) return null
+  try {
+    return JSON.parse(json, reviveDates) as WeekSnapshots
+  } catch {
+    return null
+  }
 }
 
 export const readRecentWeekSnapshots = async (home: string): Promise<WeekSnapshots[]> => {
   const dir = weeksDir(home)
   const names = await readdir(dir).catch(() => [])
   const recent = names
-    .filter((name) => WEEK_FILE.test(name))
+    .filter((name) => DAY_FILE.test(name))
     .sort()
     .slice(-(Math.ceil(HISTORY_DAYS / 7) + 1))
   const weeks = await Promise.all(recent.map((name) => readWeekSnapshots(join(dir, name))))

@@ -404,6 +404,27 @@ describe('runDaily', () => {
       expect(existsSync(join(home, 'data', 'semanas'))).toBe(false)
     })
 
+    it('rewrites a corrupt week file of the current week and still writes the day files', async () => {
+      const { deps, home, readDay } = setup()
+      mkdirSync(join(home, 'data', 'semanas'), { recursive: true })
+      writeFileSync(join(home, 'data', 'semanas', '2026-12-14.json'), '{rota')
+      await runDaily(deps, {})
+      const week = JSON.parse(readFileSync(join(home, 'data', 'semanas', '2026-12-14.json'), 'utf8')) as WeekSnapshots
+      expect(week.inicio.takenAt).toBe(week.cierre.takenAt)
+      expect(readDay('2026-12-11').day).toBe('2026-12-11')
+      expect(readFileSync(join(home, 'site', 'data.js'), 'utf8')).toContain('"weeks":{"2026-12-14":')
+    })
+
+    it('leaves a corrupt older week file out of data.js', async () => {
+      const { deps, home } = setup()
+      mkdirSync(join(home, 'data', 'semanas'), { recursive: true })
+      writeFileSync(join(home, 'data', 'semanas', '2026-12-07.json'), 'no es json')
+      await runDaily(deps, {})
+      const dataJs = readFileSync(join(home, 'site', 'data.js'), 'utf8')
+      expect(dataJs).not.toContain('"2026-12-07":{"week"')
+      expect(dataJs).toContain('"weeks":{"2026-12-14":')
+    })
+
     it('publishes the weeks in data.js without a landing', async () => {
       const { deps, home } = setup()
       await runDaily(deps, {})

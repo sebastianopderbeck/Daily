@@ -237,7 +237,11 @@ export const runDaily = async (
   const monday = await fetchMonday(deps)
   const collected = await Promise.all(periodsFor(deps, days, windows).map((period) => collectPeriod(deps, period)))
   const linked = await fetchLinkedStories(deps, collected, monday)
-  if (monday.error === null) await recordMondaySnapshot(deps.home, { takenAt: now, items: monday.items, linkedItems: linked.items })
+  if (monday.error === null) {
+    await recordMondaySnapshot(deps.home, { takenAt: now, items: monday.items, linkedItems: linked.items }).catch((error: unknown) =>
+      deps.log(`[daily] semana: no pude guardar la foto de Monday: ${messageOf(error)}`),
+    )
+  }
   const topicsByDay = new Map(collected.filter((item) => item.kind === 'dia').map((item) => [item.key, item.topics]))
   const written = await mapWithLimit(collected, MAX_PARALLEL_SCRIPTS, async (item) => ({
     item,
