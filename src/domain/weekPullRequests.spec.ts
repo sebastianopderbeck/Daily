@@ -1,5 +1,5 @@
 import { aggregateTopics } from './weekTopics'
-import { averageLeadTimeMs, formatAverageDays, formatLeadTime, lineTotals, mergedInWeek, openAtWeekEnd, weekPrPanel } from './weekPullRequests'
+import { averageLeadTimeMs, formatAverageDays, formatDays, formatLeadTime, lineTotals, mergedInWeek, openAtWeekEnd, weekPrPanel } from './weekPullRequests'
 import { at, pr, sampleDayFile, topicOn } from './__fixtures__/builders'
 import type { DayFile, PullRequest } from './types'
 
@@ -61,6 +61,18 @@ describe('lead time', () => {
     expect(formatAverageDays(2 * 86_400_000)).toBe('2 días')
     expect(formatAverageDays(86_400_000)).toBe('1 día')
     expect(averageLeadTimeMs([])).toBeNull()
+  })
+
+  it('says same day for an average under one day', () => {
+    expect(formatAverageDays(0.4 * 86_400_000)).toBe('mismo día')
+    expect(formatAverageDays(0.97 * 86_400_000)).toBe('mismo día')
+    expect(formatAverageDays(0)).toBe('mismo día')
+  })
+
+  it('writes a difference in days with one decimal', () => {
+    expect(formatDays(0.4 * 86_400_000)).toBe('0,4 días')
+    expect(formatDays(86_400_000)).toBe('1 día')
+    expect(formatDays(2.6 * 86_400_000)).toBe('2,6 días')
   })
 
   it('averages only the merged PRs', () => {

@@ -4,7 +4,7 @@ import type { StatTile, TileComparison } from './daySummary'
 import { STALE_REVIEW_MS } from './thresholds'
 import type { PullRequest } from './types'
 import type { WeekMetrics } from './weekComparison'
-import { formatAverageDays, lineTotals } from './weekPullRequests'
+import { formatAverageDays, formatDays, lineTotals } from './weekPullRequests'
 
 const MINUTE_MS = 60_000
 const DAY_MS = 86_400_000
@@ -46,7 +46,7 @@ const mergedComparison = (current: WeekMetrics, previous: WeekMetrics): TileComp
 const leadComparison = (current: WeekMetrics, previous: WeekMetrics): TileComparison | undefined => {
   if (current.leadTimeMs === null || previous.leadTimeMs === null) return undefined
   const diff = current.leadTimeMs - previous.leadTimeMs
-  return compare({ diff, rounded: Math.round((Math.abs(diff) / DAY_MS) * TENTHS), text: formatAverageDays(Math.abs(diff)) }, false)
+  return compare({ diff, rounded: Math.round((Math.abs(diff) / DAY_MS) * TENTHS), text: formatDays(Math.abs(diff)) }, false)
 }
 
 const timeTile = ({ current, previous, daysWithWork }: WeekTilesInput): StatTile => {

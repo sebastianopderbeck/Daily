@@ -85,6 +85,12 @@ describe('weekTiles with comparison', () => {
     expect(tiles[2]?.comparison).toEqual({ text: '▲ 0,5 días vs semana anterior', tone: 'bad' })
   })
 
+  it('says same day for an average under one day and keeps the difference in days', () => {
+    const tiles = build({ current: metrics({ leadTimeMs: 0.4 * DAY }), previous: metrics({ leadTimeMs: 0.9 * DAY }) })
+    expect(tiles[2]?.value).toBe('mismo día')
+    expect(tiles[2]?.comparison).toEqual({ text: '▼ 0,5 días vs semana anterior', tone: 'good' })
+  })
+
   it('reports no difference as neutral on every tile', () => {
     const tiles = build({ previous: metrics() })
     const neutral = { text: 'Igual que la semana anterior', tone: 'neutral' }

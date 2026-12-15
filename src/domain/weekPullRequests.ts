@@ -63,12 +63,16 @@ export const averageLeadTimeMs = (prs: PullRequest[]): number | null => {
 
 const plural = (days: number): string => (days === 1 ? '1 día' : `${formatCount(days)} días`)
 
-export const formatLeadTime = (ms: number): string => (ms < DAY_MS ? 'mismo día' : plural(Math.round(ms / DAY_MS)))
+const SAME_DAY = 'mismo día'
 
-export const formatAverageDays = (ms: number): string => {
+export const formatLeadTime = (ms: number): string => (ms < DAY_MS ? SAME_DAY : plural(Math.round(ms / DAY_MS)))
+
+export const formatDays = (ms: number): string => {
   const days = Math.round((ms / DAY_MS) * 10) / 10
   return `${days.toLocaleString('es-AR', { maximumFractionDigits: 1 })} ${days === 1 ? 'día' : 'días'}`
 }
+
+export const formatAverageDays = (ms: number): string => (ms < DAY_MS ? SAME_DAY : formatDays(ms))
 
 const signedLines = (additions: number, deletions: number): { additions: string; deletions: string } => ({
   additions: `+${formatCount(additions)}`,
