@@ -9,6 +9,14 @@ const fakeViewTransitions = () => {
     return { finished: Promise.resolve(), ready: Promise.resolve(), updateCallbackDone: Promise.resolve(), skipTransition: vi.fn(), types: new Set<string>() }
   })
   document.startViewTransition = start
+  vi.stubGlobal(
+    'ViewTransition',
+    class {
+      get types(): Set<string> {
+        return new Set()
+      }
+    },
+  )
   return start
 }
 
@@ -25,6 +33,7 @@ describe('App', () => {
     removeDaily()
     Reflect.deleteProperty(document, 'startViewTransition')
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   it('shows the previous business day of the run by default', () => {
