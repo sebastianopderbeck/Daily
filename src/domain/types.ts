@@ -176,6 +176,8 @@ export interface MondaySnapshot {
   linkedItems: MondayItem[]
 }
 
+export type Landing = 'semana'
+
 export interface WeekSnapshots {
   week: DayKey
   inicio: MondaySnapshot

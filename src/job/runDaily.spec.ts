@@ -1,7 +1,7 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { BranchSlice, DailySchedule, DayFile, DayKey, RepoRef, TimeRange } from '../domain/types'
+import type { BranchSlice, DailySchedule, DayFile, DayKey, RepoRef, TimeRange, WeekSnapshots } from '../domain/types'
 import type { DailyConfig } from '../collectors/config'
 import type { SessionFile } from '../collectors/sessions'
 import type { ScriptInput } from '../domain/scriptInput'
@@ -374,5 +374,42 @@ describe('runDaily', () => {
     await runDaily(deps, {})
     expect(calls).toBeGreaterThan(3)
     expect(peak).toBeLessThanOrEqual(3)
+  })
+
+  describe('Monday snapshots', () => {
+    it('writes the week file with the first and latest snapshot equal on Monday', async () => {
+      const { deps, home } = setup()
+      await runDaily(deps, {})
+      const week = JSON.parse(readFileSync(join(home, 'data', 'semanas', '2026-12-14.json'), 'utf8')) as WeekSnapshots
+      expect(week.week).toBe('2026-12-14')
+      expect(week.inicio.takenAt).toBe('2026-12-14T13:55:00.000Z')
+      expect(week.cierre.takenAt).toBe(week.inicio.takenAt)
+      expect(week.inicio.items).toHaveLength(1)
+    })
+
+    it('a later run in the same week changes only the latest snapshot', async () => {
+      const first = setup()
+      await runDaily(first.deps, {})
+      const second = setup({ now: '2026-12-16T13:55:00Z' })
+      cpSync(join(first.home, 'data', 'semanas'), join(second.home, 'data', 'semanas'), { recursive: true })
+      await runDaily(second.deps, {})
+      const week = JSON.parse(readFileSync(join(second.home, 'data', 'semanas', '2026-12-14.json'), 'utf8')) as WeekSnapshots
+      expect(week.inicio.takenAt).toBe('2026-12-14T13:55:00.000Z')
+      expect(week.cierre.takenAt).toBe('2026-12-16T13:55:00.000Z')
+    })
+
+    it('writes no snapshot when Monday fails', async () => {
+      const { deps, home } = setup({ overrides: { fetchMonday: async () => Promise.reject(new Error('Monday: Not Authenticated')) } })
+      await runDaily(deps, {})
+      expect(existsSync(join(home, 'data', 'semanas'))).toBe(false)
+    })
+
+    it('publishes the weeks in data.js without a landing', async () => {
+      const { deps, home } = setup()
+      await runDaily(deps, {})
+      const dataJs = readFileSync(join(home, 'site', 'data.js'), 'utf8')
+      expect(dataJs).toContain('"weeks":{"2026-12-14":')
+      expect(dataJs).not.toContain('"landing"')
+    })
   })
 })

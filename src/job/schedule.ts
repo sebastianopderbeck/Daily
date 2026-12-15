@@ -4,7 +4,7 @@ import type { Runner } from '../collectors/run'
 import { configPath, loadConfig, type DailyConfig } from '../collectors/config'
 import { parseScheduleArgs } from '../domain/schedule'
 import { buildPage, reloadAgent } from './launchAgent'
-import { readRecentDayFiles, readRecentWindowFiles, siteDir, writeSite } from './site'
+import { readRecentDayFiles, readRecentWeekSnapshots, readRecentWindowFiles, siteDir, writeSite } from './site'
 
 export interface ScheduleDeps {
   run: Runner
@@ -31,8 +31,8 @@ const refreshSite = async ({ run, home, repoDir, distDir, now }: ScheduleDeps, {
   const site = await stat(siteDir(home)).catch(() => null)
   if (!site) return false
   await buildPage(run, binaries.bun, repoDir)
-  const [days, windows] = await Promise.all([readRecentDayFiles(home), readRecentWindowFiles(home)])
-  await writeSite({ home, distDir, days, windows, schedule, repoDir, generatedAt: now().toISOString() })
+  const [days, windows, weeks] = await Promise.all([readRecentDayFiles(home), readRecentWindowFiles(home), readRecentWeekSnapshots(home)])
+  await writeSite({ home, distDir, days, windows, weeks, schedule, repoDir, generatedAt: now().toISOString() })
   return true
 }
 

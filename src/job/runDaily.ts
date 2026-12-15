@@ -17,7 +17,7 @@ import { ruleNecesito, ruleScript } from '../domain/ruleScript'
 import { buildScriptInput, scriptTopicsFor } from '../domain/scriptInput'
 import { MAX_PARALLEL_SCRIPTS } from '../domain/thresholds'
 import { mapWithLimit } from './concurrency'
-import { readRecentDayFiles, readRecentWindowFiles, writeDayFile, writeSite, writeWindowFile } from './site'
+import { readRecentDayFiles, readRecentWeekSnapshots, readRecentWindowFiles, recordMondaySnapshot, writeDayFile, writeSite, writeWindowFile } from './site'
 
 export interface DailyDeps {
   home: string
@@ -237,6 +237,7 @@ export const runDaily = async (
   const monday = await fetchMonday(deps)
   const collected = await Promise.all(periodsFor(deps, days, windows).map((period) => collectPeriod(deps, period)))
   const linked = await fetchLinkedStories(deps, collected, monday)
+  if (monday.error === null) await recordMondaySnapshot(deps.home, { takenAt: now, items: monday.items, linkedItems: linked.items })
   const topicsByDay = new Map(collected.filter((item) => item.kind === 'dia').map((item) => [item.key, item.topics]))
   const written = await mapWithLimit(collected, MAX_PARALLEL_SCRIPTS, async (item) => ({
     item,
@@ -256,12 +257,17 @@ export const runDaily = async (
   const lastCovered = day && state.lastCovered === null ? null : advanceCoverage(state.lastCovered, results)
   if (lastCovered !== state.lastCovered) await writeState(deps.home, { lastCovered })
 
-  const [dayFiles, windowFiles] = await Promise.all([readRecentDayFiles(deps.home), readRecentWindowFiles(deps.home)])
+  const [dayFiles, windowFiles, weekSnapshots] = await Promise.all([
+    readRecentDayFiles(deps.home),
+    readRecentWindowFiles(deps.home),
+    readRecentWeekSnapshots(deps.home),
+  ])
   const indexPath = await writeSite({
     home: deps.home,
     distDir: deps.distDir,
     days: dayFiles,
     windows: windowFiles,
+    weeks: weekSnapshots,
     schedule,
     repoDir: deps.repoDir,
     generatedAt: now.toISOString(),

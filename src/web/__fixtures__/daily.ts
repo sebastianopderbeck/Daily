@@ -8,6 +8,8 @@ export interface DailyPayload {
   schedule: unknown
   days: Record<string, unknown>
   windows: Record<string, unknown>
+  weeks?: Record<string, unknown>
+  landing?: string
 }
 
 export const wednesday = sampleDayFile({ day: '2026-12-09' })
@@ -24,9 +26,14 @@ export const fridayWindow = sampleWindowFile({
 
 const byDay = (files: DayFile[]): Record<string, DayFile> => Object.fromEntries(files.map((file) => [file.day, file]))
 
-export const dailyPayload = (files: DayFile[] = [thursday, friday], generatedAt = '2026-12-14T13:55:00.000Z', windows: DayFile[] = []): DailyPayload =>
+export const dailyPayload = (
+  files: DayFile[] = [thursday, friday],
+  generatedAt = '2026-12-14T13:55:00.000Z',
+  windows: DayFile[] = [],
+  extras: Pick<DailyPayload, 'weeks' | 'landing'> = {},
+): DailyPayload =>
   JSON.parse(
-    JSON.stringify({ generatedAt, repoDir: '/Users/vos/Daily', schedule: DEFAULT_SCHEDULE, days: byDay(files), windows: byDay(windows) }),
+    JSON.stringify({ generatedAt, repoDir: '/Users/vos/Daily', schedule: DEFAULT_SCHEDULE, days: byDay(files), windows: byDay(windows), ...extras }),
   ) as DailyPayload
 
 export const installDaily = (payload: Partial<DailyPayload> = dailyPayload()): void => {
