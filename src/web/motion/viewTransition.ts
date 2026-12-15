@@ -8,6 +8,20 @@ const focusHeadingIfLost = (): void => {
 
 const supportsTransitionTypes = (): boolean => typeof ViewTransition === 'function' && 'types' in ViewTransition.prototype
 
+const INTERACTIVE_CONTROLS = 'a[href], button, input, select, textarea, label, summary'
+
+const passClicksThrough = (transition: ViewTransition): void => {
+  const root = document.documentElement
+  const forward = (event: MouseEvent): void => {
+    if (event.target !== root) return
+    transition.skipTransition()
+    document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>(INTERACTIVE_CONTROLS)?.click()
+  }
+  const stop = (): void => root.removeEventListener('click', forward)
+  root.addEventListener('click', forward)
+  transition.finished.then(stop, stop)
+}
+
 export const endEntrance = (): void => {
   delete document.documentElement.dataset.entrance
 }
@@ -22,6 +36,5 @@ export const runViewTransition = (direction: NavigationDirection, update: () => 
     apply()
     return
   }
-  if (supportsTransitionTypes()) document.startViewTransition({ update: apply, types: [direction] })
-  else document.startViewTransition(apply)
+  passClicksThrough(supportsTransitionTypes() ? document.startViewTransition({ update: apply, types: [direction] }) : document.startViewTransition(apply))
 }
