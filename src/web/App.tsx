@@ -5,6 +5,7 @@ import EmptyState from './components/EmptyState/EmptyState'
 import Summary from './screens/Summary/Summary'
 import DailyMode from './screens/DailyMode/DailyMode'
 import TopicDetail from './screens/TopicDetail/TopicDetail'
+import Week from './screens/Week/Week'
 import { endEntranceWhenFinished } from './motion/entrance'
 
 const NO_WINDOWS = 'Todavía no hay datos de daily a daily: se arman en la próxima corrida (o corré bun run daily)'
@@ -18,6 +19,9 @@ const DailyApp = ({ daily }: DailyAppProps) => {
   useEffect(() => {
     void endEntranceWhenFinished()
   }, [])
+  if (route.period === 'semana') {
+    return <Week daily={daily} weekStart={route.day} previousWeek={previous} nextWeek={next} onNavigate={navigate} onSwitchPeriod={switchPeriod} />
+  }
   if (!file && route.period === 'ventana') return <EmptyState message={NO_WINDOWS} action={{ label: 'Ver por día', onClick: () => switchPeriod('dia') }} />
   if (!file) return <EmptyState message="No hay datos para ese día" />
   if (route.view === 'daily') return <DailyMode file={file} onBack={() => navigate({ period: file.kind, day: file.day, view: 'resumen' })} />

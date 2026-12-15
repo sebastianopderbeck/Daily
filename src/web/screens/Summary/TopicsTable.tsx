@@ -1,5 +1,5 @@
 import type { DayKey, PeriodKind } from '../../../domain/types'
-import type { TopicMonday, TopicRow } from '../../../domain/topicRows'
+import type { TopicMonday, TopicPrChip, TopicRow } from '../../../domain/topicRows'
 import { routeToHash } from '../../../domain/navigation'
 import Card from '../../components/Card/Card'
 import Chip from '../../components/Chip/Chip'
@@ -17,7 +17,22 @@ interface MondayCellProps {
   monday: TopicMonday
 }
 
-const MondayCell = ({ monday }: MondayCellProps) => {
+interface PrCellProps {
+  prs: TopicPrChip[]
+}
+
+export const PrCell = ({ prs }: PrCellProps) => (
+  <div className={styles.chips}>
+    {prs.length === 0 && <Chip variant="neutral">Sin PR</Chip>}
+    {prs.map((pr) => (
+      <a key={pr.key} href={pr.url} target="_blank" rel="noreferrer" className={styles.chipLink}>
+        <Chip variant={pr.variant}>{pr.label}</Chip>
+      </a>
+    ))}
+  </div>
+)
+
+export const MondayCell = ({ monday }: MondayCellProps) => {
   if (monday.kind === 'none') return <span className={styles.muted}>—</span>
   if (monday.kind === 'missing') {
     return (
@@ -64,14 +79,7 @@ const TopicsBody = ({ period, day, emptyText, rows }: TopicsTableProps) => {
               <td className={styles.time}>{row.timeRange}</td>
               <td className={styles.numeric}>{row.prompts}</td>
               <td>
-                <div className={styles.chips}>
-                  {row.prs.length === 0 && <Chip variant="neutral">Sin PR</Chip>}
-                  {row.prs.map((pr) => (
-                    <a key={pr.key} href={pr.url} target="_blank" rel="noreferrer" className={styles.chipLink}>
-                      <Chip variant={pr.variant}>{pr.label}</Chip>
-                    </a>
-                  ))}
-                </div>
+                <PrCell prs={row.prs} />
               </td>
               <td>
                 <MondayCell monday={row.monday} />

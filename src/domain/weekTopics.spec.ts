@@ -71,6 +71,7 @@ describe('weekTopicsTable', () => {
     }).rows
     expect(row?.days.filter((day) => day.active).map((day) => day.id)).toEqual(['lun', 'jue'])
     expect(row?.days).toHaveLength(7)
+    expect(row?.days.map((day) => day.label)).toEqual(['lunes 7', 'martes 8', 'miércoles 9', 'jueves 10', 'viernes 11', 'sábado 12', 'domingo 13'])
     expect(row?.time).toBe('3 h')
     expect(row?.repoName).toBe('web-app')
     expect(row?.prs).toEqual([expect.objectContaining({ label: '#2214 mergeado', variant: 'merged' })])

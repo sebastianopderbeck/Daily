@@ -1,0 +1,7 @@
+.main {
+  flex: 1.6 1 520px;
+}
+
+.side {
+  flex: 1 1 340px;
+}

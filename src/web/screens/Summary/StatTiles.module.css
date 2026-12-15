@@ -28,3 +28,29 @@
 .detail {
   margin-top: 2px;
 }
+
+.alert {
+  color: var(--color-danger);
+  font-weight: 500;
+}
+
+.comparison {
+  font-variant-numeric: tabular-nums;
+}
+
+.good,
+.bad {
+  font-weight: 600;
+}
+
+.good {
+  color: var(--color-chip-done-ink);
+}
+
+.bad {
+  color: var(--color-danger);
+}
+
+.neutral {
+  color: var(--color-muted);
+}

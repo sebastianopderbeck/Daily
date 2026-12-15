@@ -1,5 +1,6 @@
 import { mergeIntervals, unionMs } from './activeTime'
 import { prsForBranch } from './crossref'
+import { longDayLabel } from './dayLabels'
 import { formatDuration } from './durations'
 import { routeToHash } from './navigation'
 import { mondayCell, prChips, type TopicMonday, type TopicPrChip } from './topicRows'
@@ -27,7 +28,7 @@ export interface WeekTopicRow {
   name: string
   repoName: string
   branch: string | null
-  days: { id: WeekdayId; active: boolean }[]
+  days: { id: WeekdayId; label: string; active: boolean }[]
   time: string
   prompts: number
   prs: TopicPrChip[]
@@ -95,7 +96,7 @@ export const weekTopicsTable = ({ topics, weekStart, prs, mondayItems }: WeekTop
       name: topic.name,
       repoName: topic.repo.split('/').at(-1) ?? topic.repo,
       branch: topic.branch,
-      days: calendar.map(({ id, day }) => ({ id, active: topic.days.includes(day) })),
+      days: calendar.map(({ id, day }) => ({ id, label: longDayLabel(day), active: topic.days.includes(day) })),
       time: formatDuration(topic.activeMs),
       prompts: topic.prompts,
       prs: prChips(branchPrs),

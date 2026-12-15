@@ -214,6 +214,32 @@ describe('App', () => {
     expect(window.scrollTo).not.toHaveBeenCalled()
   })
 
+  it('switches to the week without remembering it as the chosen view', async () => {
+    installDaily()
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Semana' }))
+    expect(window.location.hash).toBe('#/semana/2026-12-07')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cómo fue tu semana' })).toBeInTheDocument()
+    expect(localStorage.getItem('daily:vista')).not.toBe('semana')
+  })
+
+  it('lands on the week only once after the Friday run', () => {
+    installDaily(dailyPayload(undefined, undefined, [], { landing: 'semana' }))
+    const { unmount } = render(<App />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Cómo fue tu semana' })).toBeInTheDocument()
+    unmount()
+    window.location.hash = ''
+    render(<App />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Qué hiciste el viernes 11' })).toBeInTheDocument()
+  })
+
+  it('explains a week without data', () => {
+    installDaily()
+    window.location.hash = '#/semana/2026-11-02'
+    render(<App />)
+    expect(screen.getByText('No hay datos para esa semana')).toBeInTheDocument()
+  })
+
   it('returns to where it was when going back from a topic', async () => {
     installDaily()
     render(<App />)

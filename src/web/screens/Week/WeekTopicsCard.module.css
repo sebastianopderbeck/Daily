@@ -1,0 +1,115 @@
+.scroller {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table thead th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-muted);
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+}
+
+.table td,
+.table tbody th {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+  font-size: 14px;
+}
+
+.table tbody tr:last-child td,
+.table tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+.colTopic {
+  width: 36%;
+}
+
+.topic {
+  text-align: left;
+  font-weight: 500;
+}
+
+.topicLink {
+  text-decoration: none;
+}
+
+.branch {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+  margin-top: 2px;
+  word-break: break-all;
+}
+
+.numeric {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.table thead th.numeric {
+  text-align: right;
+}
+
+.marks {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.mark,
+.markOn {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--color-border);
+}
+
+.markOn {
+  background: var(--color-blue);
+}
+
+.row:hover {
+  background: var(--color-surface-subtle);
+}
+
+.rest td {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.empty {
+  margin: 0;
+  padding: 0 24px 24px;
+  font-size: 15px;
+  color: var(--color-muted);
+}
+
+@media (forced-colors: active) {
+  .mark,
+  .markOn {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+
+  .markOn {
+    background: CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .row {
+    transition: background-color 150ms ease-out;
+  }
+}

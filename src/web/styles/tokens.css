@@ -11,6 +11,9 @@
   --color-review: #b97a00;
   --color-waiting: #5f6478;
   --color-other: #b5b9ce;
+  --color-repo-1: var(--color-blue);
+  --color-repo-2: #6f5fc9;
+  --color-repo-3: #b79bd9;
   --color-success: #12a66b;
   --color-warning: #e7a52b;
   --color-danger: #a32336;
