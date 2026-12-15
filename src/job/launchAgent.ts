@@ -124,7 +124,7 @@ const writeAndLoadOne = async (
   await writeFile(plistPath, buildPlist({ bunPath: binaries.bun, repoDir, logPath, pathEnv: pathEnvOf(binaries), home: homedir(), label, jobArgs, runTimes }))
   await bootout(run, label)
   const bootstrap = await run(LAUNCHCTL, ['bootstrap', guiDomain(), plistPath])
-  if (bootstrap.code !== 0) throw new Error(`Falló launchctl bootstrap: ${bootstrap.stderr.trim()}`)
+  if (bootstrap.code !== 0) throw new Error(`Falló launchctl bootstrap de ${label}: ${bootstrap.stderr.trim()}`)
   return plistPath
 }
 

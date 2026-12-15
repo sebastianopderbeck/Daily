@@ -123,7 +123,7 @@ describe('installAgent', () => {
     expect(launchctl.filter((call) => call.args[0] === 'bootstrap').map((call) => call.args[2])).toEqual([join(agentsDir, `${AGENT_LABEL}.plist`), weekPlist])
   })
 
-  it('does not leave a Friday plist when weekClose is null', async () => {
+  it('reloadAgent leaves no Friday plist when weekClose is null', async () => {
     const { home, agentsDir, run } = setup()
     await installAgent(run, home, '/w/Daily', agentsDir)
     const reloadRun = recordingRunner()
@@ -138,9 +138,18 @@ describe('installAgent', () => {
   it('does not throw when the Friday bootout fails', async () => {
     const { home, agentsDir } = setup()
     const failingBootout: Runner = async (_cmd, args) => ({ code: args[0] === 'bootout' ? 3 : 0, stdout: '', stderr: '' })
-    await expect(reloadAgent(failingBootout, configWith(DEFAULT_SCHEDULE, null), { home, repoDir: '/w/Daily', agentsDir })).resolves.toBe(false)
     await installAgent(recordingRunner(), home, '/w/Daily', agentsDir)
     await expect(reloadAgent(failingBootout, configWith(DEFAULT_SCHEDULE, null), { home, repoDir: '/w/Daily', agentsDir })).resolves.toBe(true)
+  })
+
+  it('names the Friday agent when only its bootstrap fails', async () => {
+    const { home, agentsDir } = setup()
+    const failingWeek: Runner = async (_cmd, args) => ({
+      code: args[0] === 'bootstrap' && args[2]?.includes(WEEK_AGENT_LABEL) ? 5 : 0,
+      stdout: /command -v (\w+)/.exec(args.join(' '))?.[1] ? '/opt/x/bin/x\n' : '',
+      stderr: 'boom',
+    })
+    await expect(installAgent(failingWeek, home, '/w/Daily', agentsDir)).rejects.toThrow(`Falló launchctl bootstrap de ${WEEK_AGENT_LABEL}: boom`)
   })
 
   it('installs the agent with the schedule of the config', async () => {
