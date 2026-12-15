@@ -148,6 +148,8 @@ export interface Timeline {
 
 export type PeriodKind = 'dia' | 'ventana'
 
+export type RoutePeriod = PeriodKind | 'semana'
+
 export interface DayStrip {
   day: DayKey
   timeline: Timeline

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import type { DailySchedule, DayFile, DayKey, PeriodKind } from '../../../domain/types'
+import type { DailySchedule, DayFile, DayKey, RoutePeriod } from '../../../domain/types'
 import type { Route } from '../../../domain/navigation'
 import { hiddenSessionsText, statTiles } from '../../../domain/daySummary'
 import { periodSubtitle, scriptStorageKey, timelineEmptyText, timelineTitle } from '../../../domain/periodLabels'
@@ -26,7 +26,7 @@ interface SummaryProps {
   previousDay: DayKey | null
   nextDay: DayKey | null
   onNavigate: (route: Route) => void
-  onSwitchPeriod: (period: PeriodKind) => void
+  onSwitchPeriod: (period: RoutePeriod) => void
   schedule: DailySchedule
   repoDir: string | null
 }

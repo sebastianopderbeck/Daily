@@ -1,4 +1,4 @@
-import type { DayFile, PeriodKind, Topic } from './types'
+import type { DayFile, RoutePeriod, Topic } from './types'
 import { dayKeyOf } from './days'
 import { compactDayLabel, longDayLabel, shortDayLabel, weekdayLabel } from './dayLabels'
 import { daySubtitle } from './daySummary'
@@ -6,13 +6,14 @@ import { formatDayStamp, formatSpan } from './durations'
 import { formatLocalTime } from './timezone'
 
 export interface PeriodOption {
-  kind: PeriodKind
+  kind: RoutePeriod
   label: string
 }
 
 export const PERIOD_OPTIONS: PeriodOption[] = [
   { kind: 'dia', label: 'Día' },
   { kind: 'ventana', label: 'Daily a daily' },
+  { kind: 'semana', label: 'Semana' },
 ]
 
 const NO_WORK_IN_WINDOW = 'No hubo sesiones de trabajo desde la daily anterior'

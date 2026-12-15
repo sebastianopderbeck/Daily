@@ -1,5 +1,6 @@
 import {
   adjacentDays,
+  dayForWeek,
   dayForWindow,
   landingDay,
   landingRoute,
@@ -187,5 +188,54 @@ describe('returnsToSummary', () => {
   it('does not return when leaving or staying in summaries', () => {
     expect(returnsToSummary(summary, topic)).toBe(false)
     expect(returnsToSummary({ ...summary, day: '2026-12-10' }, summary)).toBe(false)
+  })
+})
+
+describe('week routes', () => {
+  const idle = (day: string) =>
+    sampleDayFile({ day, stats: { ...sampleDayFile().stats, sessions: 0 }, script: { ayer: [], hoy: [], necesito: [], source: 'rules' } })
+  const days = {
+    '2026-12-10': withSessions('2026-12-10', 2),
+    '2026-12-11': withSessions('2026-12-11', 3),
+    '2026-12-12': idle('2026-12-12'),
+  }
+  const windows = { '2026-12-14': sampleWindowFile(), '2026-12-11': sampleWindowFile({ day: '2026-12-11' }) }
+  const week: Route = { period: 'semana', day: '2026-12-07', view: 'resumen' }
+
+  it('parses a week hash and normalizes it to the Monday', () => {
+    expect(parseHash('#/semana/2026-12-10')).toEqual(week)
+    expect(parseHash('#/semana/2026-12-10/daily')).toBeNull()
+  })
+
+  it('builds the hash of a week', () => {
+    expect(routeToHash(week)).toBe('#/semana/2026-12-07')
+  })
+
+  it('picks the last navigable day with work of the week', () => {
+    expect(dayForWeek('2026-12-07', days)).toBe('2026-12-11')
+  })
+
+  it('falls back to the last navigable day of the week, or null', () => {
+    const quiet = { '2026-12-10': idle('2026-12-10'), '2026-12-11': idle('2026-12-11') }
+    expect(dayForWeek('2026-12-07', quiet)).toBe('2026-12-11')
+    expect(dayForWeek('2026-12-07', {})).toBeNull()
+    expect(dayForWeek('2026-11-30', days)).toBeNull()
+  })
+
+  it('lands on the week of the last day file', () => {
+    expect(landingRoute('semana', '2026-12-15', days, windows)).toEqual(week)
+  })
+
+  it('switches from a day to its week', () => {
+    expect(switchRoute({ period: 'dia', day: '2026-12-10', view: 'tema', topicId: 'x' }, 'semana', days, windows)).toEqual(week)
+  })
+
+  it('switches from a week to a day or a window', () => {
+    expect(switchRoute(week, 'dia', days, windows)).toEqual({ period: 'dia', day: '2026-12-11', view: 'resumen' })
+    expect(switchRoute(week, 'ventana', days, windows)).toEqual({ period: 'ventana', day: '2026-12-14', view: 'resumen' })
+  })
+
+  it('goes forward between weeks', () => {
+    expect(navigationDirection({ ...week, day: '2026-11-30' }, week)).toBe('adelante')
   })
 })

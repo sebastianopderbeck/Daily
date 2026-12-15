@@ -1,12 +1,16 @@
-import type { DayFile, DayKey, PeriodKind } from './types'
+import type { DayFile, DayKey, PeriodKind, RoutePeriod } from './types'
 import { defaultDayToShow, isWeekend } from './days'
+import { navigableWeeks, weekDays, weekStartOf } from './weeks'
 
 export type RouteView = { view: 'resumen' } | { view: 'daily' } | { view: 'tema'; topicId: string }
 
-export type Route = { period: PeriodKind; day: DayKey } & RouteView
+export type WeekRoute = { period: 'semana'; day: DayKey; view: 'resumen' }
 
-const HASH_PATTERN = /^#\/(?:(ventana)\/)?(\d{4}-\d{2}-\d{2})(?:\/(daily)|\/tema\/([^/]+))?$/
+export type Route = ({ period: PeriodKind; day: DayKey } & RouteView) | WeekRoute
+
+const HASH_PATTERN = /^#\/(?:(ventana|semana)\/)?(\d{4}-\d{2}-\d{2})(?:\/(daily)|\/tema\/([^/]+))?$/
 const WINDOW_PREFIX = 'ventana/'
+const WEEK_PREFIX = 'semana/'
 
 export const navigableDays = (days: Record<DayKey, DayFile>): DayKey[] =>
   Object.values(days)
@@ -37,22 +41,34 @@ export const windowForDay = (day: DayKey, windowDays: DayKey[]): DayKey | null =
 export const dayForWindow = (windowDay: DayKey, days: DayKey[]): DayKey | null =>
   [...days].reverse().find((candidate) => candidate < windowDay) ?? days.at(-1) ?? null
 
-export const landingRoute = (period: PeriodKind, today: DayKey, days: Record<DayKey, DayFile>, windows: Record<DayKey, DayFile>): Route => ({
-  period,
-  day: period === 'ventana' ? (navigableWindows(windows).at(-1) ?? today) : landingDay(today, days),
-  view: 'resumen',
-})
+export const dayForWeek = (weekStart: DayKey, days: Record<DayKey, DayFile>): DayKey | null => {
+  const inWeek = new Set(weekDays(weekStart).map(({ day }) => day))
+  const navigable = navigableDays(days).filter((day) => inWeek.has(day))
+  const worked = navigable.filter((day) => days[day] && hasWork(days[day]))
+  return worked.at(-1) ?? navigable.at(-1) ?? null
+}
+
+export const landingRoute = (period: RoutePeriod, today: DayKey, days: Record<DayKey, DayFile>, windows: Record<DayKey, DayFile>): Route => {
+  if (period === 'semana') return { period, day: navigableWeeks(days).at(-1) ?? weekStartOf(today), view: 'resumen' }
+  return { period, day: period === 'ventana' ? (navigableWindows(windows).at(-1) ?? today) : landingDay(today, days), view: 'resumen' }
+}
+
+const dayFromWeek = (weekStart: DayKey, period: PeriodKind, days: Record<DayKey, DayFile>, windows: Record<DayKey, DayFile>): DayKey | null => {
+  const day = dayForWeek(weekStart, days)
+  if (period === 'dia') return day
+  return windowForDay(day ?? weekStart, navigableWindows(windows))
+}
 
 const mappedDay = (route: Route, period: PeriodKind, days: Record<DayKey, DayFile>, windows: Record<DayKey, DayFile>): DayKey | null => {
+  if (route.period === 'semana') return dayFromWeek(route.day, period, days, windows)
   if (route.period === period) return route.day
   return period === 'ventana' ? windowForDay(route.day, navigableWindows(windows)) : dayForWindow(route.day, navigableDays(days))
 }
 
-export const switchRoute = (route: Route, period: PeriodKind, days: Record<DayKey, DayFile>, windows: Record<DayKey, DayFile>): Route => ({
-  period,
-  day: mappedDay(route, period, days, windows) ?? landingRoute(period, route.day, days, windows).day,
-  view: 'resumen',
-})
+export const switchRoute = (route: Route, period: RoutePeriod, days: Record<DayKey, DayFile>, windows: Record<DayKey, DayFile>): Route => {
+  if (period === 'semana') return { period, day: weekStartOf(route.day), view: 'resumen' }
+  return { period, day: mappedDay(route, period, days, windows) ?? landingRoute(period, route.day, days, windows).day, view: 'resumen' }
+}
 
 export const parsePeriod = (value: string | null): PeriodKind => (value === 'ventana' ? 'ventana' : 'dia')
 
@@ -60,6 +76,7 @@ export const parseHash = (hash: string): Route | null => {
   const match = HASH_PATTERN.exec(hash)
   const day = match?.[2]
   if (!match || !day) return null
+  if (match[1] === 'semana') return match[3] || match[4] ? null : { period: 'semana', day: weekStartOf(day), view: 'resumen' }
   const period: PeriodKind = match[1] ? 'ventana' : 'dia'
   if (match[3]) return { period, day, view: 'daily' }
   if (match[4]) return { period, day, view: 'tema', topicId: decodeURIComponent(match[4]) }
@@ -67,6 +84,7 @@ export const parseHash = (hash: string): Route | null => {
 }
 
 export const routeToHash = (route: Route): string => {
+  if (route.period === 'semana') return `#/${WEEK_PREFIX}${route.day}`
   const base = `#/${route.period === 'ventana' ? WINDOW_PREFIX : ''}${route.day}`
   if (route.view === 'daily') return `${base}/daily`
   if (route.view === 'tema') return `${base}/tema/${encodeURIComponent(route.topicId)}`
