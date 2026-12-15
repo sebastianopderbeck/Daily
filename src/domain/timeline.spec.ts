@@ -7,6 +7,7 @@ import {
   buildStrips,
   buildTimeline,
   dailyLinePct,
+  hintTitle,
   laneRows,
   showsBarLabel,
   stripCharts,
@@ -69,6 +70,29 @@ describe('buildTimeline', () => {
     })
     expect([early.startHour, early.endHour]).toEqual([6, 8])
     expect(early.lanes[0]?.bars[0]?.title).toBe('Tema · 06:00–07:30')
+    expect(early.lanes[0]?.bars[0]?.time).toBe('06:00–07:30 · 1 h 30 m')
+  })
+
+  it('keeps the real end and length of a session shorter than the narrowest bar', () => {
+    const short = buildTimeline([topic({ start: '10:00', end: '10:02' })], '2026-12-10', fullDay)
+    const fiveMinutes = buildTimeline([topic({ start: '10:00', end: '10:05' })], '2026-12-10', fullDay)
+    expect(short.lanes[0]?.bars[0]?.time).toBe('10:00–10:02 · 2 m')
+    expect(short.lanes[0]?.bars[0]?.widthPct).toBe(fiveMinutes.lanes[0]?.bars[0]?.widthPct)
+  })
+
+  it('shows a single time for a session that starts and ends in the same minute', () => {
+    const start = at('10:40')
+    const blink = topic({ start: '10:40', end: '10:41', intervals: [{ start, end: new Date(start.getTime() + 20_000) }] })
+    const timeline = buildTimeline([blink], '2026-12-10', fullDay)
+    expect(timeline.lanes[0]?.bars[0]?.time).toBe('10:40 · menos de 1 m')
+  })
+
+  it('ends the session time at the end of the strip', () => {
+    const late = buildTimeline([topic({ start: '10:30', end: '12:00' })], '2026-12-10', {
+      bounds: { start: dayRange('2026-12-10').start, end: at('11:00') },
+      dailyMinutes: 660,
+    })
+    expect(late.lanes[0]?.bars[0]?.time).toBe('10:30–11:00 · 30 m')
   })
 
   it('stretches the axis to show a daily outside 8 to 20', () => {
@@ -183,8 +207,8 @@ describe('axisTicks', () => {
 
 describe('showsBarLabel', () => {
   it('hides labels on narrow bars', () => {
-    expect(showsBarLabel({ topicId: 'a', label: 'x', title: 'x', leftPct: 0, widthPct: 7.9, track: 0 })).toBe(false)
-    expect(showsBarLabel({ topicId: 'a', label: 'x', title: 'x', leftPct: 0, widthPct: 8, track: 0 })).toBe(true)
+    expect(showsBarLabel({ topicId: 'a', label: 'x', title: 'x', time: '', leftPct: 0, widthPct: 7.9, track: 0 })).toBe(false)
+    expect(showsBarLabel({ topicId: 'a', label: 'x', title: 'x', time: '', leftPct: 0, widthPct: 8, track: 0 })).toBe(true)
   })
 })
 
@@ -198,9 +222,14 @@ describe('laneRows', () => {
         repo: 'acme/web-app',
         isWork: true,
         tracks: 2,
-        bars: [{ topicId: 't1', label: 'Modales', title: 'Modales 16:02–17:25', leftPct: 67, widthPct: 12, track: 1 }],
+        bars: [{ topicId: 't1', label: 'Modales', title: 'Modales 16:02–17:25', time: '16:02–17:25 · 1 h 23 m', leftPct: 67, widthPct: 12, track: 1 }],
       },
-      { repo: OTHER_PROJECTS_LANE, isWork: false, tracks: 1, bars: [{ topicId: 'x', label: 'Gastos', title: 'Gastos', leftPct: 10, widthPct: 3, track: 0 }] },
+      {
+        repo: OTHER_PROJECTS_LANE,
+        isWork: false,
+        tracks: 1,
+        bars: [{ topicId: 'x', label: 'Gastos', title: 'Gastos', time: '09:12–09:30 · 18 m', leftPct: 10, widthPct: 3, track: 0 }],
+      },
     ],
   }
   const [work, other] = laneRows(timeline, 'dia', '2026-12-10', new Map([['t1', review]]))
@@ -210,7 +239,8 @@ describe('laneRows', () => {
     expect(work?.bars[0]).toEqual({
       key: 't1:67',
       href: '#/2026-12-10/tema/t1',
-      title: 'Modales 16:02–17:25\nStory: Modales que faltaban · Code Review',
+      title: 'Modales · 16:02–17:25 · 1 h 23 m\nStory: Modales que faltaban · Code Review',
+      hint: { name: 'Modales', time: '16:02–17:25 · 1 h 23 m', detail: 'Story: Modales que faltaban · Code Review' },
       label: 'Modales que faltaban',
       leftPct: 67,
       widthPct: 12,
@@ -222,12 +252,18 @@ describe('laneRows', () => {
 
   it('keeps the topic name on a bar without a story', () => {
     const [lane] = laneRows(timeline, 'dia', '2026-12-10', new Map([['t1', mark('sin-pr', 'Sin PR')]]))
-    expect(lane?.bars[0]).toMatchObject({ label: 'Modales', title: 'Modales 16:02–17:25\nSin PR', tone: 'sin-pr', legend: 'Sin PR' })
+    expect(lane?.bars[0]).toMatchObject({
+      label: 'Modales',
+      title: 'Modales · 16:02–17:25 · 1 h 23 m\nSin PR',
+      hint: { name: 'Modales', time: '16:02–17:25 · 1 h 23 m', detail: 'Sin PR' },
+      tone: 'sin-pr',
+      legend: 'Sin PR',
+    })
   })
 
   it('shows a bar without a mark as without state', () => {
     const [lane] = laneRows(timeline, 'dia', '2026-12-10', new Map())
-    expect(lane?.bars[0]).toMatchObject({ label: 'Modales', title: 'Modales 16:02–17:25\nStory sin datos en Monday', tone: 'neutral', legend: 'Sin estado' })
+    expect(lane?.bars[0]).toMatchObject({ label: 'Modales', hint: { detail: 'Story sin datos en Monday' }, tone: 'neutral', legend: 'Sin estado' })
   })
 
   it('links the bars of a window to the window topic', () => {
@@ -236,12 +272,29 @@ describe('laneRows', () => {
 
   it('keeps the other projects grey and out of the legend', () => {
     expect(other).toMatchObject({ label: 'Otros proyectos', isWork: false, heightPx: 30 })
-    expect(other?.bars[0]).toMatchObject({ href: null, label: '', title: 'Gastos', tone: 'other', legend: null })
+    expect(other?.bars[0]).toMatchObject({
+      href: null,
+      label: '',
+      title: 'Gastos · 09:12–09:30 · 18 m',
+      hint: { name: 'Gastos', time: '09:12–09:30 · 18 m', detail: null },
+      tone: 'other',
+      legend: null,
+    })
+  })
+})
+
+describe('hintTitle', () => {
+  it('puts the name and the time on the first line and the detail below', () => {
+    expect(hintTitle({ name: 'Modales', time: '16:02–17:25 · 1 h 23 m', detail: 'Sin PR' })).toBe('Modales · 16:02–17:25 · 1 h 23 m\nSin PR')
+  })
+
+  it('leaves out what a bar does not have', () => {
+    expect(hintTitle({ name: 'Gastos', time: '', detail: null })).toBe('Gastos')
   })
 })
 
 describe('stripLegend', () => {
-  const bar = (topicId: string, leftPct: number) => ({ topicId, label: topicId, title: topicId, leftPct, widthPct: 5, track: 0 })
+  const bar = (topicId: string, leftPct: number) => ({ topicId, label: topicId, title: topicId, time: '', leftPct, widthPct: 5, track: 0 })
   const timeline: Timeline = {
     startHour: 8,
     endHour: 20,

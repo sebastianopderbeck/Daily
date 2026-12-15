@@ -14,6 +14,8 @@ export const formatDuration = (ms: number): string => {
   return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} m`
 }
 
+export const formatSessionDuration = (ms: number): string => (Math.round(ms / MINUTE_MS) === 0 ? 'menos de 1 m' : formatDuration(ms))
+
 export const timeAgo = (from: Date, now: Date): string => {
   const elapsed = Math.max(0, now.getTime() - from.getTime())
   if (elapsed < HOUR_MS) return `hace ${Math.floor(elapsed / MINUTE_MS)} min`

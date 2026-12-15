@@ -3,6 +3,7 @@ import { AXIS_END_HOUR, AXIS_START_HOUR, MIN_TIMELINE_BAR_MS } from './threshold
 import { addDays, dayKeyOf, dayRange } from './days'
 import { shortDayLabel } from './dayLabels'
 import { formatLocalTime } from './timezone'
+import { formatSessionDuration, formatTimeRange } from './durations'
 import { routeToHash } from './navigation'
 import { compareLegends, UNKNOWN_MARK, type StoryMark, type StoryTone } from './storyMarks'
 
@@ -34,6 +35,7 @@ interface PlacedInterval {
   topic: Topic
   startMs: number
   endMs: number
+  realEndMs: number
 }
 
 const overlaps = (interval: TimeRange, bounds: TimeRange): boolean =>
@@ -46,9 +48,15 @@ const placedIntervals = (topics: Topic[], bounds: TimeRange): PlacedInterval[] =
       .map((interval) => {
         const startMs = Math.max(interval.start.getTime(), bounds.start.getTime())
         const endMs = Math.min(interval.end.getTime(), bounds.end.getTime())
-        return { topic, startMs, endMs: Math.max(endMs, startMs + MIN_TIMELINE_BAR_MS) }
+        return { topic, startMs, endMs: Math.max(endMs, startMs + MIN_TIMELINE_BAR_MS), realEndMs: endMs }
       }),
   )
+
+const sessionRange = (start: Date, end: Date): string =>
+  formatLocalTime(start) === formatLocalTime(end) ? formatLocalTime(start) : formatTimeRange(start, end)
+
+const sessionTime = ({ startMs, realEndMs }: PlacedInterval): string =>
+  `${sessionRange(new Date(startMs), new Date(realEndMs))} · ${formatSessionDuration(realEndMs - startMs)}`
 
 const assignTracks = (intervals: PlacedInterval[]): { interval: PlacedInterval; track: number }[] => {
   const trackEnds: number[] = []
@@ -86,6 +94,7 @@ export const buildTimeline = (topics: Topic[], day: DayKey, { bounds, dailyMinut
         topicId: interval.topic.id,
         label: interval.topic.name,
         title: `${interval.topic.name} · ${formatLocalTime(new Date(interval.startMs))}–${formatLocalTime(new Date(interval.endMs))}`,
+        time: sessionTime(interval),
         leftPct: pct(minutesOf(interval.startMs) - startHour * 60),
         widthPct: pct((interval.endMs - interval.startMs) / MINUTE_MS),
         track,
@@ -148,10 +157,17 @@ const TRACK_HEIGHT_PX = 26
 const LANE_PADDING_PX = 4
 const OTHER_PROJECTS_LABEL = 'Otros proyectos'
 
+export interface BarHint {
+  name: string
+  time: string
+  detail: string | null
+}
+
 export interface BarRow {
   key: string
   href: string | null
   title: string
+  hint: BarHint
   label: string
   leftPct: number
   widthPct: number
@@ -170,17 +186,29 @@ export interface LaneRow {
 
 const laneLabel = (lane: TimelineLane): string => (lane.isWork ? (lane.repo.split('/').at(-1) ?? lane.repo) : OTHER_PROJECTS_LABEL)
 
-const otherBar = (bar: TimelineBar): Pick<BarRow, 'href' | 'title' | 'label' | 'tone' | 'legend'> => ({
+export const hintTitle = ({ name, time, detail }: BarHint): string => [[name, time].filter(Boolean).join(' · '), detail].filter(Boolean).join('\n')
+
+const barHint = (bar: TimelineBar, detail: string | null): Pick<BarRow, 'title' | 'hint'> => {
+  const hint = { name: bar.label, time: bar.time, detail }
+  return { hint, title: hintTitle(hint) }
+}
+
+const otherBar = (bar: TimelineBar): Pick<BarRow, 'href' | 'title' | 'hint' | 'label' | 'tone' | 'legend'> => ({
   href: null,
-  title: bar.title,
+  ...barHint(bar, null),
   label: showsBarLabel(bar) ? bar.label : '',
   tone: 'other',
   legend: null,
 })
 
-const workBar = (bar: TimelineBar, period: PeriodKind, day: DayKey, mark: StoryMark): Pick<BarRow, 'href' | 'title' | 'label' | 'tone' | 'legend'> => ({
+const workBar = (
+  bar: TimelineBar,
+  period: PeriodKind,
+  day: DayKey,
+  mark: StoryMark,
+): Pick<BarRow, 'href' | 'title' | 'hint' | 'label' | 'tone' | 'legend'> => ({
   href: routeToHash({ period, day, view: 'tema', topicId: bar.topicId }),
-  title: `${bar.title}\n${mark.detail}`,
+  ...barHint(bar, mark.detail),
   label: showsBarLabel(bar) ? (mark.storyName ?? bar.label) : '',
   tone: mark.tone,
   legend: mark.legend,

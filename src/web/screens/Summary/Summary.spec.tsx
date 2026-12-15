@@ -113,7 +113,7 @@ describe('Summary', () => {
     )
     const bar = within(timelineCard()).getByRole('link', { name: 'Modales que faltaban' })
     expect(bar).toHaveAttribute('href', '#/2026-12-10/tema/w')
-    expect(bar).toHaveAttribute('title', 'Modales a la design-kit · 16:02–17:25\nStory: Modales que faltaban · Code Review')
+    expect(bar).toHaveAttribute('title', 'Modales a la design-kit · 16:02–17:25 · 1 h 23 m\nStory: Modales que faltaban · Code Review')
     expect(within(timelineCard()).getByText('Code Review')).toBeInTheDocument()
   })
 

@@ -1,9 +1,12 @@
 import clsx from 'clsx'
+import { useId, useRef, type CSSProperties, type RefObject } from 'react'
 import type { DayKey, DayStrip, PeriodKind } from '../../../domain/types'
 import type { StoryMark } from '../../../domain/storyMarks'
-import { stripCharts, stripLegend, type AxisTick, type BarRow, type BarTone, type LaneRow } from '../../../domain/timeline'
+import { stripCharts, stripLegend, type AxisTick, type BarHint, type BarRow, type BarTone, type LaneRow } from '../../../domain/timeline'
 import Card from '../../components/Card/Card'
 import Icon from '../../components/Icon/Icon'
+import { usePopoverOpen } from '../../hooks/usePopoverOpen'
+import { supportsInterestInvokers } from '../../platform/interestInvokers'
 import styles from './TimelineCard.module.css'
 
 interface TimelineCardProps {
@@ -29,6 +32,18 @@ interface TimelineBarProps {
   bar: BarRow
 }
 
+interface BarLookProps {
+  bar: BarRow
+  className: string
+  style: CSSProperties
+}
+
+interface HintPopoverProps {
+  id: string
+  hint: BarHint
+  popoverRef: RefObject<HTMLDivElement>
+}
+
 interface DailyLineProps {
   pct: number | null
 }
@@ -50,9 +65,15 @@ const toneClasses = (tone: BarTone): string =>
     [styles.other]: tone === 'other',
   })
 
-const TimelineBar = ({ bar }: TimelineBarProps) => {
-  const className = clsx(styles.bar, toneClasses(bar.tone))
-  const style = { left: `${bar.leftPct}%`, width: `${bar.widthPct}%`, top: bar.topPx }
+const HintPopover = ({ id, hint, popoverRef }: HintPopoverProps) => (
+  <div ref={popoverRef} id={id} popover="hint" role="tooltip" className={styles.hint}>
+    <p className={styles.hintName}>{hint.name}</p>
+    {hint.time && <p className={styles.hintLine}>{hint.time}</p>}
+    {hint.detail && <p className={styles.hintLine}>{hint.detail}</p>}
+  </div>
+)
+
+const TitledBar = ({ bar, className, style }: BarLookProps) => {
   if (!bar.href) {
     return (
       <span title={bar.title} className={className} style={style}>
@@ -64,6 +85,45 @@ const TimelineBar = ({ bar }: TimelineBarProps) => {
     <a href={bar.href} title={bar.title} className={className} style={style}>
       {bar.label}
     </a>
+  )
+}
+
+const TimelineBar = ({ bar }: TimelineBarProps) => {
+  const hintId = useId()
+  const hintRef = useRef<HTMLDivElement>(null)
+  const isHintOpen = usePopoverOpen(hintRef)
+  const className = clsx(styles.bar, toneClasses(bar.tone))
+  const style = { left: `${bar.leftPct}%`, width: `${bar.widthPct}%`, top: bar.topPx }
+  if (!supportsInterestInvokers()) return <TitledBar bar={bar} className={className} style={style} />
+
+  const hintRelation = bar.label ? { 'aria-describedby': hintId } : { 'aria-labelledby': hintId }
+  const hint = <HintPopover id={hintId} hint={bar.hint} popoverRef={hintRef} />
+  if (!bar.href) {
+    return (
+      <>
+        <button
+          type="button"
+          interestfor={hintId}
+          popovertarget={hintId}
+          popovertargetaction="show"
+          aria-expanded={isHintOpen}
+          className={clsx(className, styles.barButton)}
+          style={style}
+          {...hintRelation}
+        >
+          {bar.label}
+        </button>
+        {hint}
+      </>
+    )
+  }
+  return (
+    <>
+      <a href={bar.href} interestfor={hintId} className={className} style={style} {...hintRelation}>
+        {bar.label}
+      </a>
+      {hint}
+    </>
   )
 }
 

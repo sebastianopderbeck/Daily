@@ -127,6 +127,7 @@ export interface TimelineBar {
   topicId: string
   label: string
   title: string
+  time: string
   leftPct: number
   widthPct: number
   track: number
