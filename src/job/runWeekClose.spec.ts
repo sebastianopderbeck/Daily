@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import type { WeekSnapshots } from '../domain/types'
 import { dayRange } from '../domain/days'
 import { runDaily } from './runDaily'
-import { runWeekClose } from './runWeekClose'
+import { runWeekClose, skipsLateWeekClose } from './runWeekClose'
 import { jobSetup, workSession } from './__fixtures__/jobSetup'
 
 const FRIDAY_CLOSE = '2026-12-11T21:00:00Z'
@@ -71,5 +71,27 @@ describe('runWeekClose', () => {
     await runWeekClose(deps, { scheduled: true })
     const week = JSON.parse(readFileSync(join(home, 'data', 'semanas', '2026-12-07.json'), 'utf8')) as WeekSnapshots
     expect(week.cierre.takenAt).toBe('2026-12-11T21:00:00.000Z')
+  })
+})
+
+describe('skipsLateWeekClose', () => {
+  const late = (lines: string[]) => ({ now: () => new Date('2026-12-12T13:00:00Z'), log: (line: string) => lines.push(line) })
+
+  it('skips a scheduled run that wakes up after Friday and says so', () => {
+    const lines: string[] = []
+    expect(skipsLateWeekClose(late(lines), true)).toBe(true)
+    expect(lines).toEqual(['[daily] semana: hoy no es viernes, no hago nada'])
+  })
+
+  it('lets a scheduled run through on Friday', () => {
+    const lines: string[] = []
+    expect(skipsLateWeekClose({ now: () => new Date(FRIDAY_CLOSE), log: (line) => lines.push(line) }, true)).toBe(false)
+    expect(lines).toEqual([])
+  })
+
+  it('lets a run started by hand through on any day', () => {
+    const lines: string[] = []
+    expect(skipsLateWeekClose(late(lines), false)).toBe(false)
+    expect(lines).toEqual([])
   })
 })

@@ -9,7 +9,7 @@ import { fetchMondayItems, fetchMondayItemsByIds, readMondayToken } from '../col
 import { writeScript } from '../collectors/claudeScript'
 import { parseCliArgs, type CliArgs } from './args'
 import { runDaily, type DailyDeps } from './runDaily'
-import { runWeekClose } from './runWeekClose'
+import { runWeekClose, skipsLateWeekClose } from './runWeekClose'
 import { withRunLock } from './runLock'
 import { installAgent, uninstallAgent } from './launchAgent'
 import { installDesktopApp, uninstallDesktopApp } from './desktopApp'
@@ -55,6 +55,7 @@ const runJob = async ({ day, noOpen, scheduled }: CliArgs): Promise<void> => {
 }
 
 const runWeek = async ({ noOpen, scheduled }: CliArgs): Promise<void> => {
+  if (skipsLateWeekClose({ now: () => new Date(), log: (line) => console.log(line) }, scheduled)) return
   const home = dailyHome()
   const result = await withRunLock(home, async () => runWeekClose(jobDeps(home, await loadConfig(home)), { noOpen, scheduled }))
   if (result.generated.length === 0) return

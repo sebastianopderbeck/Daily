@@ -22,16 +22,19 @@ const closingPeriod = (key: DayKey, today: DayKey, now: Date): Period => ({
   range: key === today ? { start: dayRange(today).start, end: now } : dayRange(key),
 })
 
+export const skipsLateWeekClose = ({ now, log }: Pick<DailyDeps, 'now' | 'log'>, scheduled: boolean): boolean => {
+  if (!scheduled || isWeekCloseDay(dayKeyOf(now()))) return false
+  log('[daily] semana: hoy no es viernes, no hago nada')
+  return true
+}
+
 export const runWeekClose = async (
   deps: DailyDeps,
   { scheduled = false, noOpen = false }: { scheduled?: boolean; noOpen?: boolean },
 ): Promise<{ generated: DayKey[]; opened: string | null }> => {
+  if (skipsLateWeekClose(deps, scheduled)) return { generated: [], opened: null }
   const now = deps.now()
   const today = dayKeyOf(now)
-  if (scheduled && !isWeekCloseDay(today)) {
-    deps.log('[daily] semana: hoy no es viernes, no hago nada')
-    return { generated: [], opened: null }
-  }
   const { lastCovered } = await readState(deps.home)
   const days = daysToCloseWeek({ today, lastCovered })
   deps.log(`[daily] semana ${now.toISOString()}: genero ${days.join(', ')}`)
