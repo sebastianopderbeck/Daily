@@ -5,12 +5,14 @@ import {
   landingRoute,
   navigableDays,
   navigableWindows,
+  navigationDirection,
   parseHash,
   parsePeriod,
   routeToHash,
   switchRoute,
   windowForDay,
 } from './navigation'
+import type { Route } from './navigation'
 import { sampleDayFile, sampleWindowFile } from './__fixtures__/builders'
 
 const withSessions = (day: string, sessions: number) => sampleDayFile({ day, stats: { ...sampleDayFile().stats, sessions } })
@@ -126,5 +128,43 @@ describe('windows and days', () => {
     expect(parsePeriod('dia')).toBe('dia')
     expect(parsePeriod('otra')).toBe('dia')
     expect(parsePeriod(null)).toBe('dia')
+  })
+})
+
+describe('navigationDirection', () => {
+  const summary = (day: string): Route => ({ period: 'dia', day, view: 'resumen' })
+  const topic = (day: string): Route => ({ period: 'dia', day, view: 'tema', topicId: 'feat/tiendas' })
+  const daily = (day: string): Route => ({ period: 'dia', day, view: 'daily' })
+  const window = (day: string): Route => ({ period: 'ventana', day, view: 'resumen' })
+
+  it('moves forward to a later day', () => {
+    expect(navigationDirection(summary('2026-12-10'), summary('2026-12-11'))).toBe('adelante')
+  })
+
+  it('moves back to an earlier day', () => {
+    expect(navigationDirection(summary('2026-12-11'), summary('2026-12-10'))).toBe('atras')
+  })
+
+  it('moves forward when entering a topic or the daily mode', () => {
+    expect(navigationDirection(summary('2026-12-11'), topic('2026-12-11'))).toBe('adelante')
+    expect(navigationDirection(summary('2026-12-11'), daily('2026-12-11'))).toBe('adelante')
+  })
+
+  it('moves back when returning to the summary', () => {
+    expect(navigationDirection(topic('2026-12-11'), summary('2026-12-11'))).toBe('atras')
+    expect(navigationDirection(daily('2026-12-11'), summary('2026-12-11'))).toBe('atras')
+  })
+
+  it('changes view when the period changes', () => {
+    expect(navigationDirection(summary('2026-12-11'), window('2026-12-14'))).toBe('cambio')
+    expect(navigationDirection(window('2026-12-14'), topic('2026-12-11'))).toBe('cambio')
+  })
+
+  it('changes view between a topic and the daily mode of the same day', () => {
+    expect(navigationDirection(topic('2026-12-11'), daily('2026-12-11'))).toBe('cambio')
+  })
+
+  it('moves forward between windows', () => {
+    expect(navigationDirection(window('2026-12-11'), window('2026-12-14'))).toBe('adelante')
   })
 })
