@@ -44,7 +44,9 @@ const SummaryHeader = ({ file, subtitle, previousDay, nextDay, onlyWork, onToggl
         <Icon name="schedule" size={18} />
         {summaryEyebrow(file)}
       </div>
-      <h1 className={styles.title}>{periodTitle(file)}</h1>
+      <h1 className={styles.title} tabIndex={-1}>
+        {periodTitle(file)}
+      </h1>
       <p className={styles.subtitle}>{subtitle}</p>
     </div>
     <div className={styles.actions}>

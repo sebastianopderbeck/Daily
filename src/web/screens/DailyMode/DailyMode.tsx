@@ -53,7 +53,9 @@ const DailyMode = ({ file, onBack }: DailyModeProps) => {
         </div>
         <div>
           <div className={styles.eyebrow}>{dailyModeEyebrow(file)}</div>
-          <h1 className={styles.title}>{dailyModeTitle(file)}</h1>
+          <h1 className={styles.title} tabIndex={-1}>
+            {dailyModeTitle(file)}
+          </h1>
         </div>
         <div className={styles.blocks}>
           {blocks.map(({ key, title, icon, lines }) => (
