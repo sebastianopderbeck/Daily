@@ -169,3 +169,15 @@ export interface DayFile {
   script: DailyScript
   topicSummaries: Record<string, string>
 }
+
+export interface MondaySnapshot {
+  takenAt: Date
+  items: MondayItem[]
+  linkedItems: MondayItem[]
+}
+
+export interface WeekSnapshots {
+  week: DayKey
+  inicio: MondaySnapshot
+  cierre: MondaySnapshot
+}

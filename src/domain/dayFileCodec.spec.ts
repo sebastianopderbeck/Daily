@@ -1,5 +1,5 @@
 import { dayRange } from './days'
-import { decodeDayFile, encodeDayFile } from './dayFileCodec'
+import { decodeDayFile, encodeDayFile, reviveDates } from './dayFileCodec'
 import { at, sampleDayFile, sampleWindowFile } from './__fixtures__/builders'
 
 describe('dayFileCodec', () => {
@@ -55,5 +55,11 @@ describe('dayFileCodec', () => {
     expect(window.range).toEqual({ start: at('11:00', '2026-12-11'), end: at('11:00', '2026-12-14') })
     expect(window.dailyAt).toEqual(at('11:00', '2026-12-14'))
     expect(decodeDayFile(encodeDayFile(sampleWindowFile()))).not.toHaveProperty('timeline')
+  })
+})
+
+describe('reviveDates takenAt', () => {
+  it('turns takenAt into a Date', () => {
+    expect(reviveDates('takenAt', '2026-12-11T21:00:00.000Z')).toEqual(new Date('2026-12-11T21:00:00.000Z'))
   })
 })
