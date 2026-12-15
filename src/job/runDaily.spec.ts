@@ -1,104 +1,16 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { cpSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
-import type { BranchSlice, DailySchedule, DayFile, DayKey, RepoRef, TimeRange, WeekSnapshots } from '../domain/types'
-import type { DailyConfig } from '../collectors/config'
-import type { SessionFile } from '../collectors/sessions'
-import type { ScriptInput } from '../domain/scriptInput'
-import { dayKeyOf, dayRange } from '../domain/days'
+import type { DayFile, DayKey, WeekSnapshots } from '../domain/types'
+import { dayRange } from '../domain/days'
 import { DEFAULT_SCHEDULE } from '../domain/schedule'
-import { decodeDayFile } from '../domain/dayFileCodec'
 import { at, mondayItem, pr, sampleWindowFile, session } from '../domain/__fixtures__/builders'
 import { OTHER_PROJECTS_LANE } from '../domain/timeline'
 import { runDaily, type DailyDeps } from './runDaily'
 import { writeWindowFile } from './site'
-
-const config: DailyConfig = {
-  workOwners: ['acme'],
-  workLabel: 'Acme',
-  monday: { boards: [], inProgressLabel: 'En Desarrollo' },
-  binaries: { bun: 'bun', gh: 'gh', git: 'git', claude: 'claude' },
-  schedule: DEFAULT_SCHEDULE,
-  weekClose: '18:00',
-}
-
-const sliceOn = (day: DayKey, branch: string, from: string, to: string): BranchSlice => ({
-  branch,
-  start: at(from, day),
-  end: at(to, day),
-  prompts: 2,
-  toolUses: 4,
-  intervals: [{ start: at(from, day), end: at(to, day) }],
-})
-
-const workSession = (id: string, day: DayKey, title: string): SessionFile => ({
-  session: session(id, [sliceOn(day, 'feat/x', '16:02', '17:25')], { title, cwd: '/w/web-app' }),
-  projectDir: '-w-web-app',
-})
-
-const personalSession = (id: string, day: DayKey): SessionFile => ({
-  session: session(id, [sliceOn(day, 'main', '10:00', '11:00')], { title: 'Gastos', cwd: '/w/side-project' }),
-  projectDir: '-w-side-project',
-})
-
-const REPOS: Record<string, RepoRef> = {
-  '/w/web-app': { owner: 'acme', name: 'web-app', root: '/w/web-app', isWorktree: false },
-  '/w/side-project': { owner: 'mio', name: 'side-project', root: '/w/side-project', isWorktree: false },
-}
-
-interface Setup {
-  sessionsByDay?: Record<DayKey, SessionFile[]>
-  now?: string
-  lastCovered?: DayKey | null
-  schedule?: DailySchedule
-  overrides?: Partial<DailyDeps>
-}
+import { jobSetup as setup, personalSession, sliceOn, workSession } from './__fixtures__/jobSetup'
 
 const storedWindow = (day: DayKey, overrides: Partial<DayFile> = {}): DayFile =>
   sampleWindowFile({ day, range: { start: at('11:00', day), end: at('11:00', day) }, generatedAt: `${day}T13:55:00.000Z`, ...overrides })
-
-const setup = ({
-  sessionsByDay = { '2026-12-11': [workSession('s1', '2026-12-11', 'Modales')] },
-  now = '2026-12-14T13:55:00Z',
-  lastCovered = '2026-12-10',
-  schedule = DEFAULT_SCHEDULE,
-  overrides = {},
-}: Setup = {}) => {
-  const home = mkdtempSync(join(tmpdir(), 'daily-home-'))
-  const distDir = mkdtempSync(join(tmpdir(), 'daily-dist-'))
-  writeFileSync(join(distDir, 'index.html'), '<!doctype html>')
-  if (lastCovered) writeFileSync(join(home, 'state.json'), JSON.stringify({ lastCovered }))
-  const scriptInputs: ScriptInput[] = []
-  const opened: string[] = []
-  const deps: DailyDeps = {
-    home,
-    projectsDir: '/no/importa',
-    distDir,
-    repoDir: '/w/Daily',
-    now: () => new Date(now),
-    run: async () => ({ code: 0, stdout: '', stderr: '' }),
-    config: { ...config, schedule },
-    readSessionDays: async (_dir: string, range: TimeRange) => sessionsByDay[dayKeyOf(range.start)] ?? [],
-    resolveRepo: async (cwd) => REPOS[cwd ?? ''] ?? { owner: 'local', name: 'x', root: null, isWorktree: false },
-    commitsOn: async () => [],
-    fetchPullRequests: async () => ({ open: [pr()], mergedToday: [] }),
-    fetchMonday: async () => ({ items: [mondayItem()], boardUrl: 'https://x.monday.com/boards/1' }),
-    fetchLinkedStories: async () => [],
-    writeScript: async ({ input }) => {
-      scriptInputs.push(input)
-      return { script: { ayer: ['dicho por claude'], hoy: [], necesito: [], source: 'claude' }, topicSummaries: {} }
-    },
-    open: async (url) => {
-      opened.push(url)
-    },
-    log: () => undefined,
-    ...overrides,
-  }
-  const readDay = (day: DayKey) => decodeDayFile(readFileSync(join(home, 'data', `${day}.json`), 'utf8'))
-  const readWindow = (day: DayKey) => decodeDayFile(readFileSync(join(home, 'data', 'ventanas', `${day}.json`), 'utf8'))
-  const readState = () => JSON.parse(readFileSync(join(home, 'state.json'), 'utf8')) as { lastCovered: DayKey | null }
-  return { deps, home, scriptInputs, opened, readDay, readWindow, readState }
-}
 
 describe('runDaily', () => {
   it('on Monday generates Friday through Sunday, advances the state and opens Friday', async () => {

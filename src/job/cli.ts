@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { loadConfig } from '../collectors/config'
+import { loadConfig, type DailyConfig } from '../collectors/config'
 import { claudeProjectsDir, dailyHome } from '../collectors/paths'
 import { nodeRunner } from '../collectors/run'
 import { readSessionDays } from '../collectors/sessions'
@@ -8,7 +8,9 @@ import { fetchPullRequests } from '../collectors/github'
 import { fetchMondayItems, fetchMondayItemsByIds, readMondayToken } from '../collectors/monday'
 import { writeScript } from '../collectors/claudeScript'
 import { parseCliArgs, type CliArgs } from './args'
-import { runDaily } from './runDaily'
+import { runDaily, type DailyDeps } from './runDaily'
+import { runWeekClose } from './runWeekClose'
+import { withRunLock } from './runLock'
 import { installAgent, uninstallAgent } from './launchAgent'
 import { applySchedule, type ScheduleResult } from './schedule'
 import { formatSchedule } from '../domain/schedule'
@@ -16,36 +18,45 @@ import { formatSchedule } from '../domain/schedule'
 const repoDir = fileURLToPath(new URL('../..', import.meta.url))
 const distDir = fileURLToPath(new URL('../../dist', import.meta.url))
 
-const runJob = async ({ day, noOpen, scheduled }: CliArgs): Promise<void> => {
-  const home = dailyHome()
-  const config = await loadConfig(home)
+const jobDeps = (home: string, config: DailyConfig): DailyDeps => {
   const run = nodeRunner
   const gitBin = config.binaries.git
-  const result = await runDaily(
-    {
-      home,
-      projectsDir: claudeProjectsDir(),
-      distDir,
-      repoDir,
-      now: () => new Date(),
-      run,
-      config,
-      readSessionDays,
-      resolveRepo: createRepoResolver(run, gitBin),
-      commitsOn: (repo, branch, range) => commitsOn(run, gitBin, repo, branch, range),
-      fetchPullRequests,
-      fetchMonday: async () => fetchMondayItems({ token: await readMondayToken(run), boards: config.monday.boards }),
-      fetchLinkedStories: async (ids) => fetchMondayItemsByIds({ token: await readMondayToken(run), boards: config.monday.boards, ids }),
-      writeScript,
-      open: async (url) => {
-        await run('/usr/bin/open', [url])
-      },
-      log: (line) => console.log(line),
+  return {
+    home,
+    projectsDir: claudeProjectsDir(),
+    distDir,
+    repoDir,
+    now: () => new Date(),
+    run,
+    config,
+    readSessionDays,
+    resolveRepo: createRepoResolver(run, gitBin),
+    commitsOn: (repo, branch, range) => commitsOn(run, gitBin, repo, branch, range),
+    fetchPullRequests,
+    fetchMonday: async () => fetchMondayItems({ token: await readMondayToken(run), boards: config.monday.boards }),
+    fetchLinkedStories: async (ids) => fetchMondayItemsByIds({ token: await readMondayToken(run), boards: config.monday.boards, ids }),
+    writeScript,
+    open: async (url) => {
+      await run('/usr/bin/open', [url])
     },
-    { day, noOpen, scheduled },
-  )
+    log: (line) => console.log(line),
+  }
+}
+
+const openedSuffix = (opened: string | null): string => (opened ? ` · abierto ${opened}` : '')
+
+const runJob = async ({ day, noOpen, scheduled }: CliArgs): Promise<void> => {
+  const home = dailyHome()
+  const result = await withRunLock(home, async () => runDaily(jobDeps(home, await loadConfig(home)), { day, noOpen, scheduled }))
   const windows = result.windows.length > 0 ? ` · ventanas: ${result.windows.join(', ')}` : ''
-  console.log(`[daily] listo: ${result.generated.join(', ')}${windows}${result.opened ? ` · abierto ${result.opened}` : ''}`)
+  console.log(`[daily] listo: ${result.generated.join(', ')}${windows}${openedSuffix(result.opened)}`)
+}
+
+const runWeek = async ({ noOpen, scheduled }: CliArgs): Promise<void> => {
+  const home = dailyHome()
+  const result = await withRunLock(home, async () => runWeekClose(jobDeps(home, await loadConfig(home)), { noOpen, scheduled }))
+  if (result.generated.length === 0) return
+  console.log(`[daily] semana lista: ${result.generated.join(', ')}${openedSuffix(result.opened)}`)
 }
 
 const scheduleSummary = ({ schedule, changed, reloaded, siteUpdated }: ScheduleResult): string => {
@@ -61,7 +72,8 @@ const main = async (): Promise<void> => {
     return
   }
   if (args.command === 'schedule') {
-    const result = await applySchedule({ run: nodeRunner, home: dailyHome(), repoDir, distDir, now: () => new Date() }, args.scheduleArgs)
+    const home = dailyHome()
+    const result = await withRunLock(home, async () => applySchedule({ run: nodeRunner, home, repoDir, distDir, now: () => new Date() }, args.scheduleArgs))
     console.log(scheduleSummary(result))
     return
   }
@@ -70,6 +82,7 @@ const main = async (): Promise<void> => {
     console.log('[daily] agente desinstalado')
     return
   }
+  if (args.command === 'semana') return runWeek(args)
   return runJob(args)
 }
 

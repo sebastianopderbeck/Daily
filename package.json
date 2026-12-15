@@ -11,6 +11,7 @@
     "daily": "bun run src/job/cli.ts",
     "install-agent": "bun run src/job/cli.ts install-agent",
     "uninstall-agent": "bun run src/job/cli.ts uninstall-agent",
+    "semana": "bun run src/job/cli.ts semana",
     "css-types": "bun run scripts/cssModuleTypes.ts",
     "format": "prettier --write src scripts"
   },

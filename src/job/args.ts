@@ -1,6 +1,6 @@
 import type { DayKey } from '../domain/types'
 
-export type CliCommand = 'run' | 'install-agent' | 'uninstall-agent' | 'schedule'
+export type CliCommand = 'run' | 'install-agent' | 'uninstall-agent' | 'schedule' | 'semana'
 
 export interface CliArgs {
   command: CliCommand
@@ -11,7 +11,8 @@ export interface CliArgs {
 }
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
-const SUBCOMMANDS = new Set<string>(['install-agent', 'uninstall-agent'])
+const WEEK_COMMAND = 'semana'
+const SUBCOMMANDS = new Set<string>(['install-agent', 'uninstall-agent', WEEK_COMMAND])
 const SCHEDULE_COMMAND = 'schedule'
 
 const isSubcommand = (value: string): value is Exclude<CliCommand, 'run' | 'schedule'> => SUBCOMMANDS.has(value)
@@ -36,5 +37,6 @@ export const parseCliArgs = (argv: string[]): CliArgs => {
       throw new Error(`Argumento desconocido: ${arg}`)
     }
   }
+  if (parsed.command === WEEK_COMMAND && parsed.day) throw new Error('--day no va con semana')
   return parsed
 }
