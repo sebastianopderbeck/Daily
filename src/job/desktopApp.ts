@@ -15,9 +15,19 @@ export interface DesktopApp {
   hasIcon: boolean
 }
 
+export interface DesktopAppFailure {
+  appPath: string
+  error: string
+}
+
 export const defaultDesktopDir = (): string => join(homedir(), 'Desktop')
 
 const appPathIn = (desktopDir: string): string => join(desktopDir, `${APP_NAME}.app`)
+
+const failureAt = (appPath: string, error: unknown): DesktopAppFailure => ({
+  appPath,
+  error: error instanceof Error ? error.message : String(error),
+})
 
 const shellQuote = (value: string): string => `'${value.replace(/'/g, `'\\''`)}'`
 
@@ -51,8 +61,7 @@ fi
 exec /usr/bin/osascript -e 'display alert "${APP_NAME}" message "${MISSING_PAGE_MESSAGE}"'
 `
 
-export const installDesktopApp = async (run: Runner, home: string, repoDir: string, desktopDir: string = defaultDesktopDir()): Promise<DesktopApp> => {
-  const appPath = appPathIn(desktopDir)
+const writeBundle = async (run: Runner, home: string, repoDir: string, appPath: string): Promise<DesktopApp> => {
   const contentsDir = join(appPath, 'Contents')
   const launcherPath = join(contentsDir, 'MacOS', APP_NAME)
   await rm(appPath, { recursive: true, force: true })
@@ -67,6 +76,20 @@ export const installDesktopApp = async (run: Runner, home: string, repoDir: stri
   return { appPath, hasIcon }
 }
 
-export const uninstallDesktopApp = async (desktopDir: string = defaultDesktopDir()): Promise<void> => {
-  await rm(appPathIn(desktopDir), { recursive: true, force: true })
+export const installDesktopApp = async (
+  run: Runner,
+  home: string,
+  repoDir: string,
+  desktopDir: string = defaultDesktopDir(),
+): Promise<DesktopApp | DesktopAppFailure> => {
+  const appPath = appPathIn(desktopDir)
+  return writeBundle(run, home, repoDir, appPath).catch((error: unknown) => failureAt(appPath, error))
+}
+
+export const uninstallDesktopApp = async (desktopDir: string = defaultDesktopDir()): Promise<DesktopAppFailure | null> => {
+  const appPath = appPathIn(desktopDir)
+  return rm(appPath, { recursive: true, force: true }).then(
+    () => null,
+    (error: unknown) => failureAt(appPath, error),
+  )
 }

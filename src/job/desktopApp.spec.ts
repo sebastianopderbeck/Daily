@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { recordingRunner } from './__fixtures__/recordingRunner'
@@ -73,15 +73,38 @@ describe('installDesktopApp', () => {
   it('installs without icon when the icon cannot be built', async () => {
     const { home, repoDir, desktopDir } = setup()
     const app = await installDesktopApp(recordingRunner('/usr/bin/qlmanage'), home, repoDir, desktopDir)
-    expect(app.hasIcon).toBe(false)
+    expect(app).toEqual({ appPath: join(desktopDir, 'Daily.app'), hasIcon: false })
     expect(existsSync(join(app.appPath, 'Contents', 'MacOS', 'Daily'))).toBe(true)
+  })
+
+  it('reports the failure instead of throwing when the desktop is not writable', async () => {
+    const { home, repoDir, desktopDir } = setup()
+    mkdirSync(desktopDir)
+    chmodSync(desktopDir, 0o500)
+    try {
+      const app = await installDesktopApp(recordingRunner(), home, repoDir, desktopDir)
+      expect(app).toEqual({ appPath: join(desktopDir, 'Daily.app'), error: expect.stringContaining('EACCES') })
+    } finally {
+      chmodSync(desktopDir, 0o700)
+    }
+  })
+
+  it('uninstall reports the failure instead of throwing when the bundle cannot be removed', async () => {
+    const { home, repoDir, desktopDir } = setup()
+    const { appPath } = await installDesktopApp(recordingRunner(), home, repoDir, desktopDir)
+    chmodSync(desktopDir, 0o500)
+    try {
+      expect(await uninstallDesktopApp(desktopDir)).toEqual({ appPath, error: expect.stringContaining('EACCES') })
+    } finally {
+      chmodSync(desktopDir, 0o700)
+    }
   })
 
   it('uninstall removes the bundle, and does nothing when there is none', async () => {
     const { home, repoDir, desktopDir } = setup()
     const { appPath } = await installDesktopApp(recordingRunner(), home, repoDir, desktopDir)
-    await uninstallDesktopApp(desktopDir)
+    expect(await uninstallDesktopApp(desktopDir)).toBeNull()
     expect(existsSync(appPath)).toBe(false)
-    await expect(uninstallDesktopApp(desktopDir)).resolves.toBeUndefined()
+    expect(await uninstallDesktopApp(desktopDir)).toBeNull()
   })
 })
