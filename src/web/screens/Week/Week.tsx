@@ -47,7 +47,7 @@ const Week = ({ daily, weekStart, previousWeek, nextWeek, onNavigate, onSwitchPe
           onSwitchPeriod={onSwitchPeriod}
         />
         <StatTiles tiles={summary.tiles} />
-        <div className={layout.columns}>
+        <div className={clsx(layout.columns, styles.columns)}>
           <div className={clsx(layout.main, styles.main)}>
             <WeekTimeCard chart={summary.time} />
           </div>
@@ -57,7 +57,7 @@ const Week = ({ daily, weekStart, previousWeek, nextWeek, onNavigate, onSwitchPe
           </div>
         </div>
         <WeekTopicsCard table={summary.topics} />
-        <div className={layout.columns}>
+        <div className={clsx(layout.columns, styles.columns)}>
           <div className={clsx(layout.main, styles.main)}>
             <MergedPrsCard items={summary.prs.merged} />
           </div>

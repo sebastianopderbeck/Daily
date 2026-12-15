@@ -115,4 +115,11 @@ describe('weekPrPanel', () => {
     ])
     expect(panel.drafts.map((item) => item.number)).toEqual([418])
   })
+
+  it('never marks a draft as overdue, however old', () => {
+    const oldDraft = pr({ number: 57, isDraft: true, reviewDecision: null, createdAt: at('18:00', '2026-11-20') })
+    const friday = sampleDayFile({ day: '2026-12-11', pullRequests: { open: [oldDraft], mergedToday: [], fetchedAt: '2026-12-11T13:55:00.000Z', error: null } })
+    const panel = weekPrPanel({ files: [friday], allTopics: [], until: at('18:00', '2026-12-11') })
+    expect(panel.drafts.map((item) => `${item.number} ${item.meta} ${item.stale}`)).toEqual(['57 web-app · hace 21 días false'])
+  })
 })

@@ -106,13 +106,15 @@ const toMergedItem = (pr: PullRequest, allTopics: WeekTopic[]): MergedPrItem => 
   claudeTime: claudeTimeOf(pr, allTopics),
 })
 
-const toOpenItem = (pr: PullRequest, until: Date): PrListItem => ({
+const isOverdue = (pr: PullRequest, until: Date): boolean => until.getTime() - pr.createdAt.getTime() > STALE_REVIEW_MS
+
+const toOpenItem = (pr: PullRequest, until: Date, stale: boolean): PrListItem => ({
   key: prKey(pr),
   number: pr.number,
   title: pr.title,
   url: pr.url,
   meta: `${repoName(pr)} · ${timeAgo(pr.createdAt, until)}`,
-  stale: until.getTime() - pr.createdAt.getTime() > STALE_REVIEW_MS,
+  stale,
 })
 
 export const weekPrPanel = ({ files, allTopics, until }: WeekPrPanelInput): WeekPrPanel => {
@@ -122,7 +124,7 @@ export const weekPrPanel = ({ files, allTopics, until }: WeekPrPanelInput): Week
     waiting: open
       .filter(isWaitingReview)
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
-      .map((pr) => toOpenItem(pr, until)),
-    drafts: open.filter((pr) => pr.isDraft).map((pr) => toOpenItem(pr, until)),
+      .map((pr) => toOpenItem(pr, until, isOverdue(pr, until))),
+    drafts: open.filter((pr) => pr.isDraft).map((pr) => toOpenItem(pr, until, false)),
   }
 }

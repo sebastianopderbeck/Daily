@@ -1,6 +1,8 @@
+import clsx from 'clsx'
 import type { WeekTopicRow, WeekTopicsTable } from '../../../domain/weekTopics'
 import Card from '../../components/Card/Card'
 import { MondayCell, PrCell } from '../Summary/TopicsTable'
+import base from '../Summary/TopicsTable.module.css'
 import styles from './WeekTopicsCard.module.css'
 
 interface WeekTopicsCardProps {
@@ -43,20 +45,20 @@ const RestRow = ({ text }: RestRowProps) => {
 }
 
 const TopicsBody = ({ table }: WeekTopicsCardProps) => {
-  if (table.rows.length === 0) return <p className={styles.empty}>No hubo sesiones de trabajo esta semana</p>
+  if (table.rows.length === 0) return <p className={base.empty}>No hubo sesiones de trabajo esta semana</p>
   return (
-    <div className={styles.scroller}>
-      <table className={styles.table}>
+    <div className={base.scroller}>
+      <table className={clsx(base.table, styles.weekTable)}>
         <thead>
           <tr>
             <th scope="col" className={styles.colTopic}>
               Tema
             </th>
             <th scope="col">Días</th>
-            <th scope="col" className={styles.numeric}>
+            <th scope="col" className={base.numeric}>
               Tiempo
             </th>
-            <th scope="col" className={styles.numeric}>
+            <th scope="col" className={base.numeric}>
               Prompts
             </th>
             <th scope="col">PR</th>
@@ -66,17 +68,17 @@ const TopicsBody = ({ table }: WeekTopicsCardProps) => {
         <tbody>
           {table.rows.map((row) => (
             <tr key={row.id} className={styles.row}>
-              <th scope="row" className={styles.topic}>
-                <a href={row.href} className={styles.topicLink}>
+              <th scope="row" className={base.topic}>
+                <a href={row.href} className={base.topicLink}>
                   {row.name}
                 </a>
-                <div className={styles.branch}>{row.branch ? `${row.repoName} · ${row.branch}` : row.repoName}</div>
+                <div className={base.branch}>{row.branch ? `${row.repoName} · ${row.branch}` : row.repoName}</div>
               </th>
               <td>
                 <DayMarks days={row.days} />
               </td>
-              <td className={styles.numeric}>{row.time}</td>
-              <td className={styles.numeric}>{row.prompts}</td>
+              <td className={clsx(base.numeric, base.time)}>{row.time}</td>
+              <td className={base.numeric}>{row.prompts}</td>
               <td>
                 <PrCell prs={row.prs} />
               </td>
