@@ -69,6 +69,22 @@ describe('buildTimeline', () => {
     })
     expect([early.startHour, early.endHour]).toEqual([6, 8])
     expect(early.lanes[0]?.bars[0]?.title).toBe('Tema · 06:00–07:30')
+    expect(early.lanes[0]?.bars[0]?.time).toBe('06:00–07:30 · 1 h 30 m')
+  })
+
+  it('keeps the real end and length of a session shorter than the narrowest bar', () => {
+    const short = buildTimeline([topic({ start: '10:00', end: '10:02' })], '2026-12-10', fullDay)
+    const fiveMinutes = buildTimeline([topic({ start: '10:00', end: '10:05' })], '2026-12-10', fullDay)
+    expect(short.lanes[0]?.bars[0]?.time).toBe('10:00–10:02 · 2 m')
+    expect(short.lanes[0]?.bars[0]?.widthPct).toBe(fiveMinutes.lanes[0]?.bars[0]?.widthPct)
+  })
+
+  it('ends the session time at the end of the strip', () => {
+    const late = buildTimeline([topic({ start: '10:30', end: '12:00' })], '2026-12-10', {
+      bounds: { start: dayRange('2026-12-10').start, end: at('11:00') },
+      dailyMinutes: 660,
+    })
+    expect(late.lanes[0]?.bars[0]?.time).toBe('10:30–11:00 · 30 m')
   })
 
   it('stretches the axis to show a daily outside 8 to 20', () => {
@@ -183,8 +199,8 @@ describe('axisTicks', () => {
 
 describe('showsBarLabel', () => {
   it('hides labels on narrow bars', () => {
-    expect(showsBarLabel({ topicId: 'a', label: 'x', title: 'x', leftPct: 0, widthPct: 7.9, track: 0 })).toBe(false)
-    expect(showsBarLabel({ topicId: 'a', label: 'x', title: 'x', leftPct: 0, widthPct: 8, track: 0 })).toBe(true)
+    expect(showsBarLabel({ topicId: 'a', label: 'x', title: 'x', time: '', leftPct: 0, widthPct: 7.9, track: 0 })).toBe(false)
+    expect(showsBarLabel({ topicId: 'a', label: 'x', title: 'x', time: '', leftPct: 0, widthPct: 8, track: 0 })).toBe(true)
   })
 })
 
@@ -198,9 +214,14 @@ describe('laneRows', () => {
         repo: 'acme/web-app',
         isWork: true,
         tracks: 2,
-        bars: [{ topicId: 't1', label: 'Modales', title: 'Modales 16:02–17:25', leftPct: 67, widthPct: 12, track: 1 }],
+        bars: [{ topicId: 't1', label: 'Modales', title: 'Modales 16:02–17:25', time: '16:02–17:25 · 1 h 23 m', leftPct: 67, widthPct: 12, track: 1 }],
       },
-      { repo: OTHER_PROJECTS_LANE, isWork: false, tracks: 1, bars: [{ topicId: 'x', label: 'Gastos', title: 'Gastos', leftPct: 10, widthPct: 3, track: 0 }] },
+      {
+        repo: OTHER_PROJECTS_LANE,
+        isWork: false,
+        tracks: 1,
+        bars: [{ topicId: 'x', label: 'Gastos', title: 'Gastos', time: '09:12–09:30 · 18 m', leftPct: 10, widthPct: 3, track: 0 }],
+      },
     ],
   }
   const [work, other] = laneRows(timeline, 'dia', '2026-12-10', new Map([['t1', review]]))
@@ -241,7 +262,7 @@ describe('laneRows', () => {
 })
 
 describe('stripLegend', () => {
-  const bar = (topicId: string, leftPct: number) => ({ topicId, label: topicId, title: topicId, leftPct, widthPct: 5, track: 0 })
+  const bar = (topicId: string, leftPct: number) => ({ topicId, label: topicId, title: topicId, time: '', leftPct, widthPct: 5, track: 0 })
   const timeline: Timeline = {
     startHour: 8,
     endHour: 20,

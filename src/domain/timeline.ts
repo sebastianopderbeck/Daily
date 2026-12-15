@@ -3,6 +3,7 @@ import { AXIS_END_HOUR, AXIS_START_HOUR, MIN_TIMELINE_BAR_MS } from './threshold
 import { addDays, dayKeyOf, dayRange } from './days'
 import { shortDayLabel } from './dayLabels'
 import { formatLocalTime } from './timezone'
+import { formatSessionDuration, formatTimeRange } from './durations'
 import { routeToHash } from './navigation'
 import { compareLegends, UNKNOWN_MARK, type StoryMark, type StoryTone } from './storyMarks'
 
@@ -34,6 +35,7 @@ interface PlacedInterval {
   topic: Topic
   startMs: number
   endMs: number
+  realEndMs: number
 }
 
 const overlaps = (interval: TimeRange, bounds: TimeRange): boolean =>
@@ -46,9 +48,12 @@ const placedIntervals = (topics: Topic[], bounds: TimeRange): PlacedInterval[] =
       .map((interval) => {
         const startMs = Math.max(interval.start.getTime(), bounds.start.getTime())
         const endMs = Math.min(interval.end.getTime(), bounds.end.getTime())
-        return { topic, startMs, endMs: Math.max(endMs, startMs + MIN_TIMELINE_BAR_MS) }
+        return { topic, startMs, endMs: Math.max(endMs, startMs + MIN_TIMELINE_BAR_MS), realEndMs: endMs }
       }),
   )
+
+const sessionTime = ({ startMs, realEndMs }: PlacedInterval): string =>
+  `${formatTimeRange(new Date(startMs), new Date(realEndMs))} · ${formatSessionDuration(realEndMs - startMs)}`
 
 const assignTracks = (intervals: PlacedInterval[]): { interval: PlacedInterval; track: number }[] => {
   const trackEnds: number[] = []
@@ -86,6 +91,7 @@ export const buildTimeline = (topics: Topic[], day: DayKey, { bounds, dailyMinut
         topicId: interval.topic.id,
         label: interval.topic.name,
         title: `${interval.topic.name} · ${formatLocalTime(new Date(interval.startMs))}–${formatLocalTime(new Date(interval.endMs))}`,
+        time: sessionTime(interval),
         leftPct: pct(minutesOf(interval.startMs) - startHour * 60),
         widthPct: pct((interval.endMs - interval.startMs) / MINUTE_MS),
         track,

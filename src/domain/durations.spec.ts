@@ -1,4 +1,4 @@
-import { formatCount, formatCountdown, formatDuration, formatSpan, formatTimeRange, timeAgo } from './durations'
+import { formatCount, formatCountdown, formatDuration, formatSessionDuration, formatSpan, formatTimeRange, timeAgo } from './durations'
 import { at } from './__fixtures__/builders'
 
 describe('formatDuration', () => {
@@ -6,6 +6,17 @@ describe('formatDuration', () => {
     expect(formatDuration(6 * 3_600_000 + 40 * 60_000)).toBe('6 h 40 m')
     expect(formatDuration(40 * 60_000)).toBe('40 m')
     expect(formatDuration(2 * 3_600_000)).toBe('2 h')
+  })
+})
+
+describe('formatSessionDuration', () => {
+  it('says less than a minute instead of zero', () => {
+    expect(formatSessionDuration(20_000)).toBe('menos de 1 m')
+  })
+
+  it('reads like any other duration from half a minute on', () => {
+    expect(formatSessionDuration(2 * 60_000)).toBe('2 m')
+    expect(formatSessionDuration(90 * 60_000)).toBe('1 h 30 m')
   })
 })
 
