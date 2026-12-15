@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import type { RunOptions, Runner } from '../collectors/run'
 import type { DailyConfig } from '../collectors/config'
 import { DEFAULT_SCHEDULE, agentRunTimes } from '../domain/schedule'
-import { AGENT_LABEL, buildPlist, installAgent, reloadAgent, uninstallAgent } from './launchAgent'
+import { weekCloseRunTime } from '../domain/weekClose'
+import { AGENT_LABEL, WEEK_AGENT_LABEL, buildPlist, installAgent, reloadAgent, uninstallAgent } from './launchAgent'
 
 const params = {
   bunPath: '/opt/bin/bun',
@@ -13,8 +14,12 @@ const params = {
   logPath: '/u/.daily/logs/daily.log',
   pathEnv: '/opt/bin:/usr/bin:/bin',
   home: '/u',
+  label: AGENT_LABEL,
+  jobArgs: ['--scheduled'],
   runTimes: agentRunTimes(DEFAULT_SCHEDULE),
 }
+
+const weekParams = { ...params, label: WEEK_AGENT_LABEL, jobArgs: ['semana', '--scheduled'], runTimes: [weekCloseRunTime('18:00')] }
 
 const ninethirty = { ...DEFAULT_SCHEDULE, lun: '09:30', vie: null }
 
@@ -61,18 +66,29 @@ describe('buildPlist', () => {
     expect(plist.match(/<string>\/u\/\.daily\/logs\/daily\.log<\/string>/g)).toHaveLength(2)
   })
 
+  it('builds the Friday agent with its own label, arguments and time', () => {
+    const week = buildPlist(weekParams)
+    expect(week).toContain(`<string>${WEEK_AGENT_LABEL}</string>`)
+    expect(week).toContain('<string>/w/Daily/src/job/cli.ts</string>\n    <string>semana</string>\n    <string>--scheduled</string>')
+    expect(week).toContain(
+      '<key>Weekday</key>\n      <integer>5</integer>\n      <key>Hour</key>\n      <integer>18</integer>\n      <key>Minute</key>\n      <integer>0</integer>',
+    )
+    expect(week.match(/<key>Weekday<\/key>/g)).toHaveLength(1)
+    expect(week.match(/<string>\/u\/\.daily\/logs\/daily\.log<\/string>/g)).toHaveLength(2)
+  })
+
   it('escapes paths for XML', () => {
     expect(buildPlist({ ...params, repoDir: '/w/A&B' })).toContain('/w/A&amp;B')
   })
 })
 
-const configWith = (schedule: DailyConfig['schedule']): DailyConfig => ({
+const configWith = (schedule: DailyConfig['schedule'], weekClose: DailyConfig['weekClose'] = '18:00'): DailyConfig => ({
   workOwners: ['Acme'],
   workLabel: 'Acme',
   monday: { boards: [], inProgressLabel: 'En Desarrollo' },
   binaries: { bun: '/opt/bun/bin/bun', gh: '/opt/gh/bin/gh', git: '/opt/git/bin/git', claude: '/opt/claude/bin/claude' },
   schedule,
-  weekClose: '18:00',
+  weekClose,
 })
 
 describe('installAgent', () => {
@@ -95,7 +111,36 @@ describe('installAgent', () => {
     expect(existsSync(plistPath)).toBe(true)
     expect(readFileSync(plistPath, 'utf8')).toContain('/opt/bun/bin:/opt/gh/bin:/opt/git/bin:/opt/claude/bin:/usr/bin:/bin')
     const launchctl = run.calls.filter((call) => call.cmd === '/bin/launchctl').map((call) => call.args[0])
-    expect(launchctl).toEqual(['bootout', 'bootstrap'])
+    expect(launchctl).toEqual(['bootout', 'bootstrap', 'bootout', 'bootstrap'])
+  })
+
+  it('writes and loads both plists', async () => {
+    const { home, agentsDir, run } = setup()
+    await installAgent(run, home, '/w/Daily', agentsDir)
+    const weekPlist = join(agentsDir, `${WEEK_AGENT_LABEL}.plist`)
+    expect(readFileSync(weekPlist, 'utf8')).toContain('<string>semana</string>')
+    const launchctl = run.calls.filter((call) => call.cmd === '/bin/launchctl')
+    expect(launchctl.filter((call) => call.args[0] === 'bootstrap').map((call) => call.args[2])).toEqual([join(agentsDir, `${AGENT_LABEL}.plist`), weekPlist])
+  })
+
+  it('does not leave a Friday plist when weekClose is null', async () => {
+    const { home, agentsDir, run } = setup()
+    await installAgent(run, home, '/w/Daily', agentsDir)
+    const reloadRun = recordingRunner()
+    await reloadAgent(reloadRun, configWith(DEFAULT_SCHEDULE, null), { home, repoDir: '/w/Daily', agentsDir })
+    expect(existsSync(join(agentsDir, `${WEEK_AGENT_LABEL}.plist`))).toBe(false)
+    expect(existsSync(join(agentsDir, `${AGENT_LABEL}.plist`))).toBe(true)
+    const launchctl = reloadRun.calls.filter((call) => call.cmd === '/bin/launchctl')
+    expect(launchctl.some((call) => call.args[0] === 'bootout' && call.args[1]?.endsWith(`/${WEEK_AGENT_LABEL}`))).toBe(true)
+    expect(launchctl.filter((call) => call.args[0] === 'bootstrap')).toHaveLength(1)
+  })
+
+  it('does not throw when the Friday bootout fails', async () => {
+    const { home, agentsDir } = setup()
+    const failingBootout: Runner = async (_cmd, args) => ({ code: args[0] === 'bootout' ? 3 : 0, stdout: '', stderr: '' })
+    await expect(reloadAgent(failingBootout, configWith(DEFAULT_SCHEDULE, null), { home, repoDir: '/w/Daily', agentsDir })).resolves.toBe(false)
+    await installAgent(recordingRunner(), home, '/w/Daily', agentsDir)
+    await expect(reloadAgent(failingBootout, configWith(DEFAULT_SCHEDULE, null), { home, repoDir: '/w/Daily', agentsDir })).resolves.toBe(true)
   })
 
   it('installs the agent with the schedule of the config', async () => {
@@ -119,7 +164,7 @@ describe('installAgent', () => {
     expect(await reloadAgent(reloadRun, configWith(ninethirty), { home, repoDir: '/w/Daily', agentsDir })).toBe(true)
     expect(readFileSync(plistPath, 'utf8')).toContain('<integer>25</integer>')
     expect(readFileSync(plistPath, 'utf8')).toContain('<string>/opt/bun/bin/bun</string>')
-    expect(reloadRun.calls.map((call) => call.args[0])).toEqual(['bootout', 'bootstrap'])
+    expect(reloadRun.calls.map((call) => call.args[0])).toEqual(['bootout', 'bootstrap', 'bootout', 'bootstrap'])
   })
 
   it('removes the agent', async () => {
@@ -127,5 +172,8 @@ describe('installAgent', () => {
     const plistPath = await installAgent(run, home, '/w/Daily', agentsDir)
     await uninstallAgent(run, agentsDir)
     expect(existsSync(plistPath)).toBe(false)
+    expect(existsSync(join(agentsDir, `${WEEK_AGENT_LABEL}.plist`))).toBe(false)
+    const bootouts = run.calls.filter((call) => call.args[0] === 'bootout').map((call) => call.args[1])
+    expect(bootouts.filter((target) => target?.endsWith(`/${WEEK_AGENT_LABEL}`))).toHaveLength(2)
   })
 })
