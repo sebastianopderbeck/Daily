@@ -1,0 +1,34 @@
+import { weekOutcome } from './weekOutcome'
+import { aggregateTopics } from './weekTopics'
+import { pr, sampleDayFile, topicOn } from './__fixtures__/builders'
+
+const day = '2026-12-08'
+
+const topicsOf = (...topics: ReturnType<typeof topicOn>[]) => aggregateTopics([sampleDayFile({ day, topics })], false)
+
+const summary = (rows: ReturnType<typeof weekOutcome>): string[] => rows.map((row) => `${row.label} ${row.time} ${row.pctLabel}`)
+
+describe('weekOutcome', () => {
+  it('splits the time into merged, still open and without a PR', () => {
+    const topics = topicsOf(
+      topicOn(day, '09:00', '11:00', { id: 'a', branch: 'feat/a', name: 'A' }),
+      topicOn(day, '12:00', '13:00', { id: 'b', branch: 'feat/b', name: 'B' }),
+      topicOn(day, '14:00', '15:00', { id: 'c', branch: 'main', name: 'C' }),
+    )
+    const prs = [pr({ branch: 'feat/a', state: 'MERGED' }), pr({ branch: 'feat/b', state: 'OPEN' })]
+    expect(summary(weekOutcome(topics, prs))).toEqual(['Mergeado 2 h 50 %', 'Sigue abierto 1 h 25 %', 'Sin PR 1 h 25 %'])
+  })
+
+  it('puts a topic whose PR was closed without merging under no PR', () => {
+    const topics = topicsOf(topicOn(day, '09:00', '10:00', { branch: 'feat/a' }))
+    const rows = weekOutcome(topics, [pr({ branch: 'feat/a', state: 'CLOSED' })])
+    expect(rows.map((row) => row.id)).toEqual(['mergeado', 'abierto', 'sin-pr'])
+    expect(rows[2]?.pct).toBe(100)
+  })
+
+  it('returns three rows at 0 when there is no time', () => {
+    const rows = weekOutcome([], [])
+    expect(rows.map((row) => row.pct)).toEqual([0, 0, 0])
+    expect(rows.map((row) => row.pctLabel)).toEqual(['0 %', '0 %', '0 %'])
+  })
+})
