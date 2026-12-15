@@ -69,6 +69,8 @@ Nada de lo tuyo vive en el repo: config, datos, página generada y logs quedan e
 
    `install-agent` guarda en la config las rutas absolutas de `bun`, `gh`, `git` y `claude`, construye la página y registra el agente `com.sebastianopderbeck.daily` para que corra 5 minutos antes de cada daily (con el horario por defecto, de lunes a viernes a las 10:55). Si la Mac estaba dormida, corre al despertarse; si eso pasa más de una hora después de la daily, genera los datos pero no abre el navegador.
 
+   También deja un `Daily.app` en el Escritorio que abre la página tal como quedó la última vez, sin generar nada. Si todavía no hay página, te avisa.
+
 ## Cambiar el horario de la daily
 
 Si tu daily es a otra hora, o algún día no tenés:
@@ -108,7 +110,7 @@ bun install
 bun run install-agent
 ```
 
-`install-agent` vuelve a construir la página y reprograma el agente con tu horario.
+`install-agent` vuelve a construir la página, reprograma el agente con tu horario y rehace el `Daily.app`.
 
 ## Desinstalar
 
@@ -117,6 +119,8 @@ bun run uninstall-agent
 rm -rf ~/.daily
 security delete-generic-password -s daily-monday
 ```
+
+`uninstall-agent` también borra el `Daily.app` del Escritorio.
 
 ## Desarrollo
 
