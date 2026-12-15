@@ -72,3 +72,23 @@ export const routeToHash = (route: Route): string => {
   if (route.view === 'tema') return `${base}/tema/${encodeURIComponent(route.topicId)}`
   return base
 }
+
+export type NavigationDirection = 'adelante' | 'atras' | 'cambio'
+
+const VIEW_DEPTH = new Map<RouteView['view'], number>([
+  ['resumen', 0],
+  ['daily', 1],
+  ['tema', 1],
+])
+
+const viewDepth = (route: Route): number => VIEW_DEPTH.get(route.view) ?? 0
+
+export const navigationDirection = (from: Route, to: Route): NavigationDirection => {
+  if (from.period !== to.period) return 'cambio'
+  if (from.day !== to.day) return to.day > from.day ? 'adelante' : 'atras'
+  if (viewDepth(to) === viewDepth(from)) return 'cambio'
+  return viewDepth(to) > viewDepth(from) ? 'adelante' : 'atras'
+}
+
+export const returnsToSummary = (from: Route, to: Route): boolean =>
+  from.period === to.period && from.day === to.day && from.view !== 'resumen' && to.view === 'resumen'

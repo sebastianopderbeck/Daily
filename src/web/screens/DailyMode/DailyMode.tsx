@@ -46,14 +46,16 @@ const DailyMode = ({ file, onBack }: DailyModeProps) => {
               {label}
             </button>
             <button type="button" className={styles.copy} onClick={() => copy(text)}>
-              <Icon name={copied ? 'check' : 'content_copy'} size={18} />
+              <Icon name={copied ? 'check' : 'content_copy'} size={18} pop={copied} />
               {copied ? 'Copiado' : 'Copiar'}
             </button>
           </div>
         </div>
         <div>
           <div className={styles.eyebrow}>{dailyModeEyebrow(file)}</div>
-          <h1 className={styles.title}>{dailyModeTitle(file)}</h1>
+          <h1 className={styles.title} tabIndex={-1}>
+            {dailyModeTitle(file)}
+          </h1>
         </div>
         <div className={styles.blocks}>
           {blocks.map(({ key, title, icon, lines }) => (

@@ -50,7 +50,7 @@ const ScriptCard = ({ storageKey, script }: ScriptCardProps) => {
         {isEditing ? 'Listo' : 'Editar'}
       </button>
       <button type="button" className={styles.button} onClick={() => copy(text)} disabled={isEmpty}>
-        <Icon name={copied ? 'check' : 'content_copy'} size={18} />
+        <Icon name={copied ? 'check' : 'content_copy'} size={18} pop={copied} />
         {copied ? 'Copiado' : 'Copiar'}
       </button>
     </>

@@ -1,15 +1,49 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
-import { dailyPayload, fridayWindow, installDaily, mondayWindow, removeDaily } from './__fixtures__/daily'
+import { endEntrance, startEntrance } from './motion/entrance'
+import { dailyPayload, friday, fridayWindow, installDaily, mondayWindow, removeDaily, thursday, wednesday } from './__fixtures__/daily'
+
+const fakeViewTransitions = () => {
+  const start = vi.fn((options?: ViewTransitionUpdateCallback | StartViewTransitionOptions): ViewTransition => {
+    if (typeof options === 'object') void options.update?.()
+    return { finished: Promise.resolve(), ready: Promise.resolve(), updateCallbackDone: Promise.resolve(), skipTransition: vi.fn(), types: new Set<string>() }
+  })
+  document.startViewTransition = start
+  vi.stubGlobal(
+    'ViewTransition',
+    class {
+      get types(): Set<string> {
+        return new Set()
+      }
+    },
+  )
+  return start
+}
+
+const originalScrollY = Object.getOwnPropertyDescriptor(window, 'scrollY')
+
+const scrolledTo = (y: number): void => {
+  Object.defineProperty(window, 'scrollY', { value: y, configurable: true })
+}
+
+const nextHashChange = (): Promise<Event> => new Promise((resolve) => window.addEventListener('hashchange', resolve, { once: true }))
 
 describe('App', () => {
   beforeEach(() => {
     window.location.hash = ''
     localStorage.clear()
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
   })
 
-  afterEach(removeDaily)
+  afterEach(() => {
+    removeDaily()
+    endEntrance()
+    if (originalScrollY) Object.defineProperty(window, 'scrollY', originalScrollY)
+    Reflect.deleteProperty(document, 'startViewTransition')
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
 
   it('shows the previous business day of the run by default', () => {
     installDaily()
@@ -104,5 +138,92 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Qué hiciste desde la daily del viernes' })).toBeInTheDocument()
     window.history.back()
     expect(await screen.findByRole('heading', { level: 1, name: 'Qué hiciste el viernes 11' })).toBeInTheDocument()
+  })
+
+  it('animates the arrow once, going back', async () => {
+    const start = fakeViewTransitions()
+    installDaily()
+    render(<App />)
+    const hashChanged = nextHashChange()
+    await userEvent.click(screen.getByRole('button', { name: 'Día anterior' }))
+    await hashChanged
+    expect(await screen.findByRole('heading', { level: 1, name: 'Qué hiciste el jueves 10' })).toBeInTheDocument()
+    expect(start).toHaveBeenCalledTimes(1)
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ types: ['atras'] }))
+  })
+
+  it('animates the switch as a change of view', async () => {
+    const start = fakeViewTransitions()
+    installDaily(dailyPayload(undefined, undefined, [mondayWindow]))
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Daily a daily' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Qué hiciste desde la daily del viernes' })).toBeInTheDocument()
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ types: ['cambio'] }))
+  })
+
+  it('moves the focus to the new heading and to the top when entering a topic', async () => {
+    installDaily()
+    render(<App />)
+    await userEvent.click(within(screen.getByRole('table')).getByRole('link', { name: 'Configuración de Tiendas' }))
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Configuración de Tiendas' })
+    expect(heading).toHaveFocus()
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
+  })
+
+  it('keeps the focus on the arrow when moving between days', async () => {
+    installDaily(dailyPayload([wednesday, thursday, friday]))
+    window.location.hash = '#/2026-12-09'
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Día siguiente' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Qué hiciste el jueves 10' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Día siguiente' })).toHaveFocus()
+  })
+
+  it('moves the focus to the heading when the arrow gets disabled', async () => {
+    installDaily()
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Día anterior' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Qué hiciste el jueves 10' })).toHaveFocus()
+  })
+
+  it('animates the browser back as going back', async () => {
+    const start = fakeViewTransitions()
+    installDaily()
+    render(<App />)
+    await userEvent.click(within(screen.getByRole('table')).getByRole('link', { name: 'Configuración de Tiendas' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Configuración de Tiendas' })).toBeInTheDocument()
+    expect(start).toHaveBeenLastCalledWith(expect.objectContaining({ types: ['adelante'] }))
+    window.history.back()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Qué hiciste el viernes 11' })).toBeInTheDocument()
+    expect(start).toHaveBeenLastCalledWith(expect.objectContaining({ types: ['atras'] }))
+  })
+
+  it('ends the entrance after the first render', async () => {
+    installDaily()
+    startEntrance()
+    render(<App />)
+    await waitFor(() => expect(document.documentElement).not.toHaveAttribute('data-entrance'))
+  })
+
+  it('stays still when choosing the view already shown', async () => {
+    const start = fakeViewTransitions()
+    installDaily()
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Día' }))
+    expect(start).not.toHaveBeenCalled()
+    expect(window.scrollTo).not.toHaveBeenCalled()
+  })
+
+  it('returns to where it was when going back from a topic', async () => {
+    installDaily()
+    render(<App />)
+    scrolledTo(640)
+    await userEvent.click(within(screen.getByRole('table')).getByRole('link', { name: 'Configuración de Tiendas' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Configuración de Tiendas' })).toBeInTheDocument()
+    expect(window.scrollTo).toHaveBeenLastCalledWith(0, 0)
+    scrolledTo(0)
+    window.history.back()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Qué hiciste el viernes 11' })).toBeInTheDocument()
+    expect(window.scrollTo).toHaveBeenLastCalledWith(0, 640)
   })
 })

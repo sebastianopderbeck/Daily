@@ -10,8 +10,9 @@ export interface DailyPayload {
   windows: Record<string, unknown>
 }
 
-const thursday = sampleDayFile({ day: '2026-12-10', topics: [topic({ start: '16:02', end: '17:25', name: 'Modales a la design-kit' })] })
-const friday = sampleDayFile({ day: '2026-12-11', topics: [topic({ start: '10:00', end: '11:30', name: 'Configuración de Tiendas' })] })
+export const wednesday = sampleDayFile({ day: '2026-12-09' })
+export const thursday = sampleDayFile({ day: '2026-12-10', topics: [topic({ start: '16:02', end: '17:25', name: 'Modales a la design-kit' })] })
+export const friday = sampleDayFile({ day: '2026-12-11', topics: [topic({ start: '10:00', end: '11:30', name: 'Configuración de Tiendas' })] })
 
 export const mondayWindow = sampleWindowFile()
 

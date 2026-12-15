@@ -88,7 +88,9 @@ const TopicContent = ({ file, topic }: TopicContentProps) => {
   return (
     <>
       <div>
-        <h1 className={styles.title}>{topic.name}</h1>
+        <h1 className={styles.title} tabIndex={-1}>
+          {topic.name}
+        </h1>
         <div className={styles.facts}>
           <span className={styles.fact}>
             <Icon name="folder" size={16} />
