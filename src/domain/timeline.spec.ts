@@ -7,6 +7,7 @@ import {
   buildStrips,
   buildTimeline,
   dailyLinePct,
+  hintTitle,
   laneRows,
   showsBarLabel,
   stripCharts,
@@ -231,7 +232,8 @@ describe('laneRows', () => {
     expect(work?.bars[0]).toEqual({
       key: 't1:67',
       href: '#/2026-12-10/tema/t1',
-      title: 'Modales 16:02–17:25\nStory: Modales que faltaban · Code Review',
+      title: 'Modales · 16:02–17:25 · 1 h 23 m\nStory: Modales que faltaban · Code Review',
+      hint: { name: 'Modales', time: '16:02–17:25 · 1 h 23 m', detail: 'Story: Modales que faltaban · Code Review' },
       label: 'Modales que faltaban',
       leftPct: 67,
       widthPct: 12,
@@ -243,12 +245,18 @@ describe('laneRows', () => {
 
   it('keeps the topic name on a bar without a story', () => {
     const [lane] = laneRows(timeline, 'dia', '2026-12-10', new Map([['t1', mark('sin-pr', 'Sin PR')]]))
-    expect(lane?.bars[0]).toMatchObject({ label: 'Modales', title: 'Modales 16:02–17:25\nSin PR', tone: 'sin-pr', legend: 'Sin PR' })
+    expect(lane?.bars[0]).toMatchObject({
+      label: 'Modales',
+      title: 'Modales · 16:02–17:25 · 1 h 23 m\nSin PR',
+      hint: { name: 'Modales', time: '16:02–17:25 · 1 h 23 m', detail: 'Sin PR' },
+      tone: 'sin-pr',
+      legend: 'Sin PR',
+    })
   })
 
   it('shows a bar without a mark as without state', () => {
     const [lane] = laneRows(timeline, 'dia', '2026-12-10', new Map())
-    expect(lane?.bars[0]).toMatchObject({ label: 'Modales', title: 'Modales 16:02–17:25\nStory sin datos en Monday', tone: 'neutral', legend: 'Sin estado' })
+    expect(lane?.bars[0]).toMatchObject({ label: 'Modales', hint: { detail: 'Story sin datos en Monday' }, tone: 'neutral', legend: 'Sin estado' })
   })
 
   it('links the bars of a window to the window topic', () => {
@@ -257,7 +265,24 @@ describe('laneRows', () => {
 
   it('keeps the other projects grey and out of the legend', () => {
     expect(other).toMatchObject({ label: 'Otros proyectos', isWork: false, heightPx: 30 })
-    expect(other?.bars[0]).toMatchObject({ href: null, label: '', title: 'Gastos', tone: 'other', legend: null })
+    expect(other?.bars[0]).toMatchObject({
+      href: null,
+      label: '',
+      title: 'Gastos · 09:12–09:30 · 18 m',
+      hint: { name: 'Gastos', time: '09:12–09:30 · 18 m', detail: null },
+      tone: 'other',
+      legend: null,
+    })
+  })
+})
+
+describe('hintTitle', () => {
+  it('puts the name and the time on the first line and the detail below', () => {
+    expect(hintTitle({ name: 'Modales', time: '16:02–17:25 · 1 h 23 m', detail: 'Sin PR' })).toBe('Modales · 16:02–17:25 · 1 h 23 m\nSin PR')
+  })
+
+  it('leaves out what a bar does not have', () => {
+    expect(hintTitle({ name: 'Gastos', time: '', detail: null })).toBe('Gastos')
   })
 })
 

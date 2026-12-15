@@ -154,10 +154,17 @@ const TRACK_HEIGHT_PX = 26
 const LANE_PADDING_PX = 4
 const OTHER_PROJECTS_LABEL = 'Otros proyectos'
 
+export interface BarHint {
+  name: string
+  time: string
+  detail: string | null
+}
+
 export interface BarRow {
   key: string
   href: string | null
   title: string
+  hint: BarHint
   label: string
   leftPct: number
   widthPct: number
@@ -176,17 +183,29 @@ export interface LaneRow {
 
 const laneLabel = (lane: TimelineLane): string => (lane.isWork ? (lane.repo.split('/').at(-1) ?? lane.repo) : OTHER_PROJECTS_LABEL)
 
-const otherBar = (bar: TimelineBar): Pick<BarRow, 'href' | 'title' | 'label' | 'tone' | 'legend'> => ({
+export const hintTitle = ({ name, time, detail }: BarHint): string => [[name, time].filter(Boolean).join(' · '), detail].filter(Boolean).join('\n')
+
+const barHint = (bar: TimelineBar, detail: string | null): Pick<BarRow, 'title' | 'hint'> => {
+  const hint = { name: bar.label, time: bar.time, detail }
+  return { hint, title: hintTitle(hint) }
+}
+
+const otherBar = (bar: TimelineBar): Pick<BarRow, 'href' | 'title' | 'hint' | 'label' | 'tone' | 'legend'> => ({
   href: null,
-  title: bar.title,
+  ...barHint(bar, null),
   label: showsBarLabel(bar) ? bar.label : '',
   tone: 'other',
   legend: null,
 })
 
-const workBar = (bar: TimelineBar, period: PeriodKind, day: DayKey, mark: StoryMark): Pick<BarRow, 'href' | 'title' | 'label' | 'tone' | 'legend'> => ({
+const workBar = (
+  bar: TimelineBar,
+  period: PeriodKind,
+  day: DayKey,
+  mark: StoryMark,
+): Pick<BarRow, 'href' | 'title' | 'hint' | 'label' | 'tone' | 'legend'> => ({
   href: routeToHash({ period, day, view: 'tema', topicId: bar.topicId }),
-  title: `${bar.title}\n${mark.detail}`,
+  ...barHint(bar, mark.detail),
   label: showsBarLabel(bar) ? (mark.storyName ?? bar.label) : '',
   tone: mark.tone,
   legend: mark.legend,
