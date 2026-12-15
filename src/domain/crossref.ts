@@ -5,13 +5,14 @@ const FINISHES_LINK = /\[Finishes #(\d+)\]/
 
 export const mondayItemIdFromBody = (body: string): string | null => FINISHES_LINK.exec(body)?.[1] ?? null
 
+export const prsForBranch = (prs: PullRequest[], repo: string, branch: string | null): PullRequest[] =>
+  isDefaultBranch(branch) ? [] : prs.filter((pr) => pr.repo === repo && pr.branch === branch)
+
 export const attachPullRequests = (topics: Topic[], prs: PullRequest[]): Map<string, PullRequest[]> =>
-  topics
-    .filter((topic) => !isDefaultBranch(topic.branch))
-    .reduce((byTopic, topic) => {
-      const matches = prs.filter((pr) => pr.repo === topic.repo && pr.branch === topic.branch)
-      return matches.length > 0 ? byTopic.set(topic.id, matches) : byTopic
-    }, new Map<string, PullRequest[]>())
+  topics.reduce((byTopic, topic) => {
+    const matches = prsForBranch(prs, topic.repo, topic.branch)
+    return matches.length > 0 ? byTopic.set(topic.id, matches) : byTopic
+  }, new Map<string, PullRequest[]>())
 
 export const prsWithoutItem = (prs: PullRequest[]): PullRequest[] => prs.filter((pr) => pr.state !== 'CLOSED' && pr.mondayItemId === null)
 
