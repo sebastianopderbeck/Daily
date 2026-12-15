@@ -5,7 +5,7 @@ import { nodeRunner } from '../collectors/run'
 import { readSessionDays } from '../collectors/sessions'
 import { commitsOn, createRepoResolver } from '../collectors/git'
 import { fetchPullRequests } from '../collectors/github'
-import { fetchMondayItems, readMondayToken } from '../collectors/monday'
+import { fetchMondayItems, fetchMondayItemsByIds, readMondayToken } from '../collectors/monday'
 import { writeScript } from '../collectors/claudeScript'
 import { parseCliArgs, type CliArgs } from './args'
 import { runDaily } from './runDaily'
@@ -35,6 +35,7 @@ const runJob = async ({ day, noOpen, scheduled }: CliArgs): Promise<void> => {
       commitsOn: (repo, branch, range) => commitsOn(run, gitBin, repo, branch, range),
       fetchPullRequests,
       fetchMonday: async () => fetchMondayItems({ token: await readMondayToken(run), boards: config.monday.boards }),
+      fetchLinkedStories: async (ids) => fetchMondayItemsByIds({ token: await readMondayToken(run), boards: config.monday.boards, ids }),
       writeScript,
       open: async (url) => {
         await run('/usr/bin/open', [url])
