@@ -48,6 +48,22 @@ describe('topicRows', () => {
   })
 })
 
+describe('topicRows with linked stories', () => {
+  it('resolves the Monday column with a linked story', () => {
+    const linked = mondayItem({ id: '77', status: 'Code Review', url: 'https://x.monday.com/boards/1/pulses/77' })
+    const withLinked = sampleDayFile({
+      pullRequests: { open: [pr({ mondayItemId: '77' })], mergedToday: [], fetchedAt: '', error: null },
+      monday: { ...sampleDayFile().monday, linkedItems: [linked] },
+    })
+    expect(topicRows(withLinked, false)[0]?.monday).toEqual({ kind: 'item', label: 'Code Review', variant: 'review', url: linked.url })
+  })
+
+  it('leaves the Monday column empty for a story Monday did not return', () => {
+    const unknown = sampleDayFile({ pullRequests: { open: [pr({ mondayItemId: '99' })], mergedToday: [], fetchedAt: '', error: null } })
+    expect(topicRows(unknown, false)[0]?.monday).toEqual({ kind: 'none' })
+  })
+})
+
 describe('topicRows of a window', () => {
   it('names the days of a topic that spans the weekend', () => {
     const long = { ...topic({ start: '16:02', end: '10:40', id: 'l', name: 'Largo' }), start: at('16:02', '2026-12-10'), end: at('10:40', '2026-12-14') }

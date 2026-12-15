@@ -27,3 +27,15 @@ export const prCommitsWithin = (prs: PullRequest[], range: TimeRange): Commit[] 
   const inRange = prs.flatMap((pr) => pr.commits).filter((commit) => commit.at.getTime() >= range.start.getTime() && commit.at.getTime() < range.end.getTime())
   return [...new Map(inRange.map((commit) => [commit.sha, commit])).values()].sort((a, b) => a.at.getTime() - b.at.getTime())
 }
+
+const namedIds = (prs: PullRequest[]): Set<string> => new Set(prs.map((pr) => pr.mondayItemId).filter((id): id is string => id !== null))
+
+export const missingStoryIds = (prs: PullRequest[], items: MondayItem[]): string[] => {
+  const known = new Set(items.map((item) => item.id))
+  return [...namedIds(prs)].filter((id) => !known.has(id)).sort()
+}
+
+export const itemsNamedBy = (prs: PullRequest[], items: MondayItem[]): MondayItem[] => {
+  const ids = namedIds(prs)
+  return items.filter((item) => ids.has(item.id))
+}

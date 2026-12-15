@@ -66,4 +66,13 @@ describe('topicMonday', () => {
     expect(topicMonday(file, topic({ start: '16:02', end: '17:25' }))).toBe(item)
     expect(topicMonday(file, topic({ start: '16:02', end: '17:25', branch: 'feat/otra' }))).toBeNull()
   })
+
+  it('finds the Monday story among the linked items', () => {
+    const linked = mondayItem({ id: '77', status: 'Code Review' })
+    const file = sampleDayFile({
+      pullRequests: { open: [pr({ mondayItemId: '77' })], mergedToday: [], fetchedAt: '', error: null },
+      monday: { ...sampleDayFile().monday, linkedItems: [linked] },
+    })
+    expect(topicMonday(file, topic({ start: '16:02', end: '17:25' }))).toBe(linked)
+  })
 })
