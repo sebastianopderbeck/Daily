@@ -1,4 +1,7 @@
-import { fetchMondayItems, fetchMondayItemsByIds, readMondayToken } from './monday'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fetchMondayItems, fetchMondayItemsByIds, readMondayToken, readMondayTokenFile } from './monday'
 import type { MondayBoardConfig } from './config'
 import type { Runner } from './run'
 
@@ -191,5 +194,21 @@ describe('readMondayToken', () => {
   it('explains how to store the token when it is missing', async () => {
     const run: Runner = async () => ({ code: 44, stdout: '', stderr: 'not found' })
     await expect(readMondayToken(run)).rejects.toThrow('Falta el token de Monday en el Llavero (servicio daily-monday)')
+  })
+})
+
+describe('readMondayTokenFile', () => {
+  it('reads the token from the daily home', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'daily-token-'))
+    writeFileSync(join(home, 'monday-token'), 'abc123\n')
+    expect(await readMondayTokenFile(home)).toBe('abc123')
+  })
+
+  it('says where the token goes when it is missing or empty', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'daily-token-'))
+    const path = join(home, 'monday-token')
+    await expect(readMondayTokenFile(home)).rejects.toThrow(`Falta el token de Monday en ${path}`)
+    writeFileSync(path, '\n')
+    await expect(readMondayTokenFile(home)).rejects.toThrow(`Falta el token de Monday en ${path}`)
   })
 })
