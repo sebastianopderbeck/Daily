@@ -4,7 +4,7 @@ Una página que te dice qué hiciste ayer con Claude Code, para tener listo lo q
 
 ![Resumen del día de Daily con datos de ejemplo](docs/screenshot.png)
 
-Cada día con daily, 5 minutos antes de la reunión, un agente de launchd:
+Cada día con daily, 5 minutos antes de la reunión, un agente (launchd en macOS, un timer de systemd en Linux y WSL):
 
 1. lee tus sesiones de Claude Code del día anterior y de lo que pasó desde la daily anterior (`~/.claude/projects`, las de la CLI y las de la extensión del IDE);
 2. las agrupa por repo y rama, cruza cada rama con su PR en GitHub y cada PR con su item en Monday (por el link `[Finishes #ID]` del PR);
@@ -18,21 +18,21 @@ El resumen tiene dos vistas, y un switch "Día | Daily a daily" arriba pasa de u
 - **Día**: lo que hiciste en un día calendario, de 00:00 a 23:59.
 - **Daily a daily**: todo lo que hiciste desde la daily anterior hasta esta (por ejemplo, del viernes a las 11:00 al lunes a las 11:00), que es justo lo que no contaste todavía. Tiene su propio texto para la daily y una franja de la línea de tiempo por cada día con trabajo. Las flechas ‹ › pasan de una daily a la otra.
 
-Una tercera tab, **Semana** (`#/semana/<lunes>`), junta la semana de lunes a domingo: tiempo por día, por repo, qué salió, temas de la semana, PRs y lo que se movió en Monday. Un segundo agente de launchd corre los viernes a las 18:00 (hora de Argentina), arma lo que falte de la semana con el texto por reglas (sin Claude), guarda la foto de Monday de esa semana y abre la página en "Semana". Cada corrida cae en "Semana" una sola vez: si recargás la página o la abrís desde `Daily.app`, vuelve a tu vista de siempre. No avanza el estado: la próxima corrida de la daily rehace esos días con Claude.
+Una tercera tab, **Semana** (`#/semana/<lunes>`), junta la semana de lunes a domingo: tiempo por día, por repo, qué salió, temas de la semana, PRs y lo que se movió en Monday. Un segundo agente corre los viernes a las 18:00 (hora de Argentina), arma lo que falte de la semana con el texto por reglas (sin Claude), guarda la foto de Monday de esa semana y abre la página en "Semana". Cada corrida cae en "Semana" una sola vez: si recargás la página o la abrís desde `Daily.app`, vuelve a tu vista de siempre. No avanza el estado: la próxima corrida de la daily rehace esos días con Claude.
 
-Nada de lo tuyo vive en el repo: config, datos, página generada y logs quedan en `~/.daily/`, y el token de Monday en el Llavero.
+Nada de lo tuyo vive en el repo: config, datos, página generada y logs quedan en `~/.daily/`, y el token de Monday en el Llavero (en Linux y WSL, en `~/.daily/monday-token`).
 
 ## Requisitos
 
-- macOS (usa launchd y el Llavero).
-- [Bun](https://bun.sh) 1.3 o más nuevo.
+- macOS (usa launchd y el Llavero), o Linux o WSL con systemd.
+- [Bun](https://bun.sh) 1.3 o más nuevo. Si además tenés Node en el PATH, que sea 20.19, 22.12 o más nuevo: lo usa Vite para construir la página.
 - [GitHub CLI](https://cli.github.com) con sesión iniciada: `gh auth login`.
 - [Claude Code](https://claude.com/claude-code) con sesión iniciada en la terminal (`claude`).
 - Un token personal de la API de Monday (en Monday: avatar → Developers → My access tokens).
 
 ## Instalación
 
-1. Guardá el token de Monday en el Llavero. El comando te lo pide sin mostrarlo y no lo deja en el historial:
+1. Guardá el token de Monday. En macOS va en el Llavero. El comando te lo pide sin mostrarlo y no lo deja en el historial:
 
    ```sh
    printf "Token de Monday: "; stty -echo; IFS= read -r t; stty echo; echo
@@ -40,6 +40,14 @@ Nada de lo tuyo vive en el repo: config, datos, página generada y logs quedan e
    ```
 
    No uses `security add-generic-password … -w` con el prompt interactivo: corta lo que pegás a 128 caracteres y los tokens de Monday son más largos.
+
+   En Linux y WSL va en un archivo que solo podés leer vos:
+
+   ```sh
+   mkdir -p ~/.daily
+   printf "Token de Monday: "; stty -echo; IFS= read -r t; stty echo; echo
+   (umask 077; printf "%s\n" "$t" > ~/.daily/monday-token); unset t
+   ```
 
 2. Copiá la configuración de ejemplo y completala:
 
@@ -72,7 +80,9 @@ Nada de lo tuyo vive en el repo: config, datos, página generada y logs quedan e
 
    `install-agent` guarda en la config las rutas absolutas de `bun`, `gh`, `git` y `claude`, construye la página y registra los agentes `com.sebastianopderbeck.daily` y `com.sebastianopderbeck.daily-semana` (este último solo si `weekClose` no es `null`). El primero corre 5 minutos antes de cada daily (con el horario por defecto, de lunes a viernes a las 10:55). Si la Mac estaba dormida, corre al despertarse; si eso pasa más de una hora después de la daily, genera los datos pero no abre el navegador.
 
-   También deja un `Daily.app` en el Escritorio que abre la página tal como quedó la última vez, sin generar nada. Si todavía no hay página, te avisa.
+   En Linux y WSL los agentes son timers de usuario de systemd, en `~/.config/systemd/user`, y corren a la hora de Argentina aunque el sistema esté en otra zona. Si a esa hora la máquina o WSL estaban apagados, corren al prenderlos, con la misma regla de la hora de gracia. En WSL la página se abre en el navegador de Windows.
+
+   En macOS también deja un `Daily.app` en el Escritorio que abre la página tal como quedó la última vez, sin generar nada. Si todavía no hay página, te avisa.
 
 ## Cambiar el horario de la daily
 
@@ -107,6 +117,12 @@ Los logs de los agentes quedan en `~/.daily/logs/daily.log`. Para correrlo ya mi
 launchctl kickstart gui/$(id -u)/com.sebastianopderbeck.daily
 ```
 
+Y con systemd:
+
+```sh
+systemctl --user start com.sebastianopderbeck.daily.service
+```
+
 En la página, "Editar" te deja corregir el texto antes de la daily (se guarda en el navegador, por día y por ventana) y "Copiar" lo deja listo para pegar en Slack.
 
 ## Actualizar
@@ -117,14 +133,14 @@ bun install
 bun run install-agent
 ```
 
-`install-agent` vuelve a construir la página, reprograma los agentes con tus horarios y rehace el `Daily.app`.
+`install-agent` vuelve a construir la página, reprograma los agentes con tus horarios y, en macOS, rehace el `Daily.app`.
 
 ## Desinstalar
 
 ```sh
 bun run uninstall-agent   # saca los dos agentes
 rm -rf ~/.daily
-security delete-generic-password -s daily-monday
+security delete-generic-password -s daily-monday   # solo en macOS
 ```
 
 `uninstall-agent` también borra el `Daily.app` del Escritorio.

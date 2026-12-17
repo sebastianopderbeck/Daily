@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { MONDAY_ITEMS_PER_QUERY, MONDAY_TIMEOUT_MS } from '../domain/thresholds'
 import type { MondayItem } from '../domain/types'
 import type { MondayBoardConfig } from './config'
@@ -6,6 +8,7 @@ import type { Runner } from './run'
 const API_URL = 'https://api.monday.com/v2'
 const API_VERSION = '2024-10'
 const KEYCHAIN_SERVICE = 'daily-monday'
+const TOKEN_FILE = 'monday-token'
 
 interface ColumnValue {
   id: string
@@ -65,6 +68,13 @@ export const readMondayToken = async (run: Runner): Promise<string> => {
   const result = await run('security', ['find-generic-password', '-s', KEYCHAIN_SERVICE, '-w'])
   const token = result.stdout.trim()
   if (result.code !== 0 || token.length === 0) throw new Error(`Falta el token de Monday en el Llavero (servicio ${KEYCHAIN_SERVICE})`)
+  return token
+}
+
+export const readMondayTokenFile = async (home: string): Promise<string> => {
+  const path = join(home, TOKEN_FILE)
+  const token = (await readFile(path, 'utf8').catch(() => '')).trim()
+  if (token.length === 0) throw new Error(`Falta el token de Monday en ${path}`)
   return token
 }
 

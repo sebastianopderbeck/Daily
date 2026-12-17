@@ -1,7 +1,7 @@
 import { BUILD_TIMEOUT_MS } from '../domain/thresholds'
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import type { DailyBinaries, DailyConfig } from '../collectors/config'
 import { configPath, loadConfig } from '../collectors/config'
 import type { Runner } from '../collectors/run'
@@ -22,7 +22,7 @@ export const defaultLaunchAgentsDir = (): string => join(homedir(), 'Library', '
 
 const plistPathIn = (agentsDir: string, label: string): string => join(agentsDir, `${label}.plist`)
 
-interface PlistParams {
+export interface AgentParams {
   bunPath: string
   repoDir: string
   logPath: string
@@ -33,13 +33,22 @@ interface PlistParams {
   runTimes: AgentRunTime[]
 }
 
+export interface AgentScheduler {
+  shell: [string, ...string[]]
+  agentsDir: () => string
+  pathIn: (agentsDir: string, label: string) => string
+  load: (run: Runner, agentsDir: string, params: AgentParams) => Promise<void>
+  unload: (run: Runner, agentsDir: string, label: string) => Promise<void>
+}
+
 interface AgentPaths {
   home: string
   repoDir: string
   agentsDir?: string
+  scheduler?: AgentScheduler
 }
 
-export const buildPlist = ({ bunPath, repoDir, logPath, pathEnv, home, label, jobArgs, runTimes }: PlistParams): string => {
+export const buildPlist = ({ bunPath, repoDir, logPath, pathEnv, home, label, jobArgs, runTimes }: AgentParams): string => {
   const intervals = runTimes
     .map(
       ({ weekday, hour, minute }) => `    <dict>
@@ -87,10 +96,10 @@ ${intervals}
 `
 }
 
-const resolveBinary = async (run: Runner, name: string): Promise<string> => {
-  const result = await run('/bin/zsh', ['-lc', `command -v ${name}`])
+const resolveBinary = async (run: Runner, [shell, ...shellArgs]: AgentScheduler['shell'], name: string): Promise<string> => {
+  const result = await run(shell, [...shellArgs, `command -v ${name}`])
   const path = result.stdout.trim().split('\n').at(-1) ?? ''
-  if (result.code !== 0 || !path.startsWith('/')) throw new Error(`No encontré "${name}" en el PATH de zsh`)
+  if (result.code !== 0 || !path.startsWith('/')) throw new Error(`No encontré "${name}" en el PATH de ${basename(shell)}`)
   return path
 }
 
@@ -104,6 +113,25 @@ export const buildPage = async (run: Runner, bunBin: string, repoDir: string): P
 }
 
 const bootout = (run: Runner, label: string) => run(LAUNCHCTL, ['bootout', `${guiDomain()}/${label}`])
+
+export const launchd: AgentScheduler = {
+  shell: ['/bin/zsh', '-lc'],
+  agentsDir: defaultLaunchAgentsDir,
+  pathIn: plistPathIn,
+  load: async (run, agentsDir, params) => {
+    const { label } = params
+    const plistPath = plistPathIn(agentsDir, label)
+    await mkdir(agentsDir, { recursive: true })
+    await writeFile(plistPath, buildPlist(params))
+    await bootout(run, label)
+    const bootstrap = await run(LAUNCHCTL, ['bootstrap', guiDomain(), plistPath])
+    if (bootstrap.code !== 0) throw new Error(`Falló launchctl bootstrap de ${label}: ${bootstrap.stderr.trim()}`)
+  },
+  unload: async (run, agentsDir, label) => {
+    await bootout(run, label)
+    await rm(plistPathIn(agentsDir, label), { force: true })
+  },
+}
 
 export interface InstalledAgents {
   plistPath: string
@@ -124,17 +152,12 @@ const writeAndLoadOne = async (
   run: Runner,
   { binaries }: Pick<DailyConfig, 'binaries'>,
   { label, jobArgs, runTimes }: AgentSpec,
-  { home, repoDir, agentsDir = defaultLaunchAgentsDir() }: AgentPaths,
+  { home, repoDir, scheduler = launchd, agentsDir = scheduler.agentsDir() }: AgentPaths,
 ): Promise<string> => {
   const logPath = join(home, 'logs', 'daily.log')
   await mkdir(dirname(logPath), { recursive: true })
-  const plistPath = plistPathIn(agentsDir, label)
-  await mkdir(agentsDir, { recursive: true })
-  await writeFile(plistPath, buildPlist({ bunPath: binaries.bun, repoDir, logPath, pathEnv: pathEnvOf(binaries), home: homedir(), label, jobArgs, runTimes }))
-  await bootout(run, label)
-  const bootstrap = await run(LAUNCHCTL, ['bootstrap', guiDomain(), plistPath])
-  if (bootstrap.code !== 0) throw new Error(`Falló launchctl bootstrap de ${label}: ${bootstrap.stderr.trim()}`)
-  return plistPath
+  await scheduler.load(run, agentsDir, { bunPath: binaries.bun, repoDir, logPath, pathEnv: pathEnvOf(binaries), home: homedir(), label, jobArgs, runTimes })
+  return scheduler.pathIn(agentsDir, label)
 }
 
 const writeAndLoadAgent = async (
@@ -152,35 +175,38 @@ const writeAndLoadAgent = async (
     )
     return { plistPath, weekPlistPath }
   }
-  await bootout(run, WEEK_AGENT_LABEL)
-  await rm(plistPathIn(paths.agentsDir ?? defaultLaunchAgentsDir(), WEEK_AGENT_LABEL), { force: true })
+  const { scheduler = launchd, agentsDir = scheduler.agentsDir() } = paths
+  await scheduler.unload(run, agentsDir, WEEK_AGENT_LABEL)
   return { plistPath, weekPlistPath: null }
 }
 
-export const installAgent = async (run: Runner, home: string, repoDir: string, agentsDir: string = defaultLaunchAgentsDir()): Promise<InstalledAgents> => {
+export const installAgent = async (
+  run: Runner,
+  home: string,
+  repoDir: string,
+  agentsDir?: string,
+  scheduler: AgentScheduler = launchd,
+): Promise<InstalledAgents> => {
   const { schedule, weekClose } = await loadConfig(home)
-  const resolved = await Promise.all(BINARY_NAMES.map(async (name) => [name, await resolveBinary(run, name)] as const))
+  const resolved = await Promise.all(BINARY_NAMES.map(async (name) => [name, await resolveBinary(run, scheduler.shell, name)] as const))
   const binaries = Object.fromEntries(resolved) as Record<keyof DailyBinaries, string>
   const raw = JSON.parse(await readFile(configPath(home), 'utf8')) as Record<string, unknown>
   await writeFile(configPath(home), `${JSON.stringify({ ...raw, binaries }, null, 2)}\n`)
   await buildPage(run, binaries.bun, repoDir)
-  return writeAndLoadAgent(run, { binaries, schedule, weekClose }, { home, repoDir, agentsDir })
+  return writeAndLoadAgent(run, { binaries, schedule, weekClose }, { home, repoDir, agentsDir, scheduler })
 }
 
-export const reloadAgent = async (run: Runner, config: DailyConfig, { home, repoDir, agentsDir = defaultLaunchAgentsDir() }: AgentPaths): Promise<boolean> => {
-  const installed = await stat(plistPathIn(agentsDir, AGENT_LABEL)).catch(() => null)
+export const reloadAgent = async (run: Runner, config: DailyConfig, paths: AgentPaths): Promise<boolean> => {
+  const { scheduler = launchd, agentsDir = scheduler.agentsDir() } = paths
+  const installed = await stat(scheduler.pathIn(agentsDir, AGENT_LABEL)).catch(() => null)
   if (!installed) return false
-  await writeAndLoadAgent(run, config, { home, repoDir, agentsDir })
+  await writeAndLoadAgent(run, config, paths)
   return true
 }
 
-export const uninstallAgent = async (run: Runner, agentsDir: string = defaultLaunchAgentsDir()): Promise<RemovedAgents> => {
-  const weekAgent = (await stat(plistPathIn(agentsDir, WEEK_AGENT_LABEL)).catch(() => null)) !== null
-  await Promise.all(
-    [AGENT_LABEL, WEEK_AGENT_LABEL].map(async (label) => {
-      await bootout(run, label)
-      await rm(plistPathIn(agentsDir, label), { force: true })
-    }),
-  )
+export const uninstallAgent = async (run: Runner, agentsDir?: string, scheduler: AgentScheduler = launchd): Promise<RemovedAgents> => {
+  const dir = agentsDir ?? scheduler.agentsDir()
+  const weekAgent = (await stat(scheduler.pathIn(dir, WEEK_AGENT_LABEL)).catch(() => null)) !== null
+  await Promise.all([AGENT_LABEL, WEEK_AGENT_LABEL].map((label) => scheduler.unload(run, dir, label)))
   return { weekAgent }
 }

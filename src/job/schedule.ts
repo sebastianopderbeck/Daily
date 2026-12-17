@@ -3,7 +3,7 @@ import type { DailySchedule } from '../domain/types'
 import type { Runner } from '../collectors/run'
 import { configPath, loadConfig, type DailyConfig } from '../collectors/config'
 import { parseScheduleArgs } from '../domain/schedule'
-import { buildPage, reloadAgent } from './launchAgent'
+import { buildPage, reloadAgent, type AgentScheduler } from './launchAgent'
 import { readRecentDayFiles, readRecentWeekSnapshots, readRecentWindowFiles, siteDir, writeSite } from './site'
 
 export interface ScheduleDeps {
@@ -12,6 +12,7 @@ export interface ScheduleDeps {
   repoDir: string
   distDir: string
   agentsDir?: string
+  scheduler?: AgentScheduler
   now: () => Date
 }
 
@@ -42,7 +43,7 @@ export const applySchedule = async (deps: ScheduleDeps, args: string[]): Promise
   const schedule = parseScheduleArgs(args, config.schedule)
   await saveSchedule(deps.home, schedule)
   const next = { ...config, schedule }
-  const reloaded = await reloadAgent(deps.run, next, { home: deps.home, repoDir: deps.repoDir, agentsDir: deps.agentsDir })
+  const reloaded = await reloadAgent(deps.run, next, { home: deps.home, repoDir: deps.repoDir, agentsDir: deps.agentsDir, scheduler: deps.scheduler })
   const siteUpdated = await refreshSite(deps, next)
   return { schedule, changed: true, reloaded, siteUpdated }
 }

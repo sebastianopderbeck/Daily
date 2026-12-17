@@ -26,6 +26,10 @@ describe('installSummary', () => {
       '[daily] agente instalado en /a/daily.plist · agente de la semana en /a/daily-semana.plist · no pude crear /u/Desktop/Daily.app: EACCES',
     )
   })
+
+  it('leaves the app out where there is none', () => {
+    expect(installSummary({ plistPath: '/a/daily.timer', weekPlistPath: null }, null)).toBe('[daily] agente instalado en /a/daily.timer')
+  })
 })
 
 describe('uninstallSummary', () => {
@@ -44,5 +48,9 @@ describe('uninstallSummary', () => {
     expect(uninstallSummary({ weekAgent: false }, { appPath: '/u/Desktop/Daily.app', error: 'EPERM' })).toBe(
       '[daily] agente desinstalado · no pude borrar /u/Desktop/Daily.app: EPERM',
     )
+  })
+  it('leaves the app out where there is none', () => {
+    expect(uninstallSummary({ weekAgent: true }, null, false)).toBe('[daily] agente y agente de la semana desinstalados')
+    expect(uninstallSummary({ weekAgent: false }, null, false)).toBe('[daily] agente desinstalado')
   })
 })
