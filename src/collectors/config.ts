@@ -23,6 +23,10 @@ export interface SlackConfig {
   channels: string[]
 }
 
+export interface DuetConfig {
+  folderId: string
+}
+
 export interface DailyConfig {
   workOwners: string[]
   workLabel: string
@@ -31,11 +35,13 @@ export interface DailyConfig {
   schedule: DailySchedule
   weekClose: DailyTime | null
   slack: SlackConfig | null
+  duet: DuetConfig | null
 }
 
 type JsonRecord = Record<string, unknown>
 
 const DEFAULT_BINARIES: DailyBinaries = { bun: 'bun', gh: 'gh', git: 'git', claude: 'claude' }
+const DRIVE_ID = /^[\w-]+$/
 const BOARD_FIELDS = ['id', 'groupTitle', 'statusColumnId', 'assigneeColumnId'] as const
 
 const isRecord = (value: unknown): value is JsonRecord => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -84,6 +90,13 @@ const parseSlack = (value: unknown): SlackConfig | null => {
   return { channels: channels.map((channel) => String(channel).replace(/^#/, '')) }
 }
 
+const parseDuet = (value: unknown): DuetConfig | null => {
+  if (value === undefined || value === null) return null
+  const folderId = isRecord(value) ? value.folderId : undefined
+  if (typeof folderId !== 'string' || !DRIVE_ID.test(folderId)) throw missing('duet.folderId')
+  return { folderId }
+}
+
 export const parseConfig = (raw: unknown): DailyConfig => {
   if (!isRecord(raw)) throw missing('raíz')
   const { workOwners, monday } = raw
@@ -97,6 +110,7 @@ export const parseConfig = (raw: unknown): DailyConfig => {
     schedule: parseScheduleField(raw.schedule),
     weekClose: parseWeekClose(raw.weekClose),
     slack: parseSlack(raw.slack),
+    duet: parseDuet(raw.duet),
   }
 }
 

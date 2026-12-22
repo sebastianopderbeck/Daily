@@ -97,6 +97,15 @@ describe('loadConfig', () => {
     await expect(loadConfig(homeWith({ ...validConfig, slack: { channels } }))).rejects.toThrow('config.json: falta o es inválido "slack.channels"')
   })
 
+  it('defaults duet to null and reads its folder', async () => {
+    expect((await loadConfig(homeWith(validConfig))).duet).toBeNull()
+    expect((await loadConfig(homeWith({ ...validConfig, duet: { folderId: '1AbC_d-9' } }))).duet).toEqual({ folderId: '1AbC_d-9' })
+  })
+
+  it.each([[{}], [{ folderId: '' }], [{ folderId: "x' or title contains 'a" }], ['1AbC']])('rejects an invalid duet %j', async (duet) => {
+    await expect(loadConfig(homeWith({ ...validConfig, duet }))).rejects.toThrow('config.json: falta o es inválido "duet.folderId"')
+  })
+
   it('explains when there is no config file', async () => {
     await expect(loadConfig(mkdtempSync(join(tmpdir(), 'daily-empty-')))).rejects.toThrow('config.json')
   })
