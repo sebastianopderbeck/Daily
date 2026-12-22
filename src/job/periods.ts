@@ -21,6 +21,7 @@ import type { fetchPullRequests } from '../collectors/github'
 import type { writeScript } from '../collectors/claudeScript'
 import type { readSlackRequests } from '../collectors/slackRequests'
 import type { crossRequests } from '../collectors/requestCross'
+import type { publishToDrive, readDuetText } from '../collectors/duetDrive'
 import { dailyAtOn, dailyMinutesOn, targetDaily } from '../domain/schedule'
 import { buildTopics, computeStats, isDefaultBranch, type ResolvedSession } from '../domain/topics'
 import { attachPullRequests, isWaitingReview, itemsNamedBy, missingStoryIds, prCommitsWithin } from '../domain/crossref'
@@ -46,6 +47,8 @@ export interface DailyDeps {
   writeScript: typeof writeScript
   readSlackRequests: typeof readSlackRequests
   crossRequests: typeof crossRequests
+  publishToDrive: typeof publishToDrive
+  readDuetText: typeof readDuetText
   open: (url: string) => Promise<void>
   log: (line: string) => void
 }

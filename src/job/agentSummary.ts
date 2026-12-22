@@ -6,16 +6,17 @@ const appSummary = (app: DesktopApp | DesktopAppFailure): string => {
   return `app en ${app.appPath}${app.hasIcon ? '' : ' (sin ícono: no pude generarlo)'}`
 }
 
-export const installSummary = ({ plistPath, weekPlistPath }: InstalledAgents, app: DesktopApp | DesktopAppFailure | null): string => {
+export const installSummary = ({ plistPath, weekPlistPath, duetPlistPath }: InstalledAgents, app: DesktopApp | DesktopAppFailure | null): string => {
   const weekAgent = weekPlistPath ? ` · agente de la semana en ${weekPlistPath}` : ''
-  return `[daily] agente instalado en ${plistPath}${weekAgent}${app ? ` · ${appSummary(app)}` : ''}`
+  const duetAgent = duetPlistPath ? ` · agente de Duet en ${duetPlistPath}` : ''
+  return `[daily] agente instalado en ${plistPath}${weekAgent}${duetAgent}${app ? ` · ${appSummary(app)}` : ''}`
 }
 
-export const uninstallSummary = ({ weekAgent }: RemovedAgents, failure: DesktopAppFailure | null, hasApp = true): string => {
-  if (failure) {
-    const agents = weekAgent ? 'agente y agente de la semana desinstalados' : 'agente desinstalado'
-    return `[daily] ${agents} · no pude borrar ${failure.appPath}: ${failure.error}`
-  }
-  if (!hasApp) return weekAgent ? '[daily] agente y agente de la semana desinstalados' : '[daily] agente desinstalado'
-  return weekAgent ? '[daily] agente, agente de la semana y app desinstalados' : '[daily] agente y app desinstalados'
+const joined = (names: string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names.at(-1)}` : names.join(''))
+
+export const uninstallSummary = ({ weekAgent, duetAgent }: RemovedAgents, failure: DesktopAppFailure | null, hasApp = true): string => {
+  const agents = ['agente', ...(weekAgent ? ['agente de la semana'] : []), ...(duetAgent ? ['agente de Duet'] : [])]
+  const removed = [...agents, ...(hasApp && !failure ? ['app'] : [])]
+  const summary = `[daily] ${joined(removed)} ${removed.length > 1 ? 'desinstalados' : 'desinstalado'}`
+  return failure ? `${summary} · no pude borrar ${failure.appPath}: ${failure.error}` : summary
 }

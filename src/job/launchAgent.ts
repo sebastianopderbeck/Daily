@@ -1,4 +1,4 @@
-import { BUILD_TIMEOUT_MS } from '../domain/thresholds'
+import { BUILD_TIMEOUT_MS, DUET_PUBLISH_LEAD_MINUTES } from '../domain/thresholds'
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
@@ -10,6 +10,7 @@ import { weekCloseRunTime } from '../domain/weekClose'
 
 export const AGENT_LABEL = 'com.sebastianopderbeck.daily'
 export const WEEK_AGENT_LABEL = 'com.sebastianopderbeck.daily-semana'
+export const DUET_AGENT_LABEL = 'com.sebastianopderbeck.daily-duet'
 
 const BINARY_NAMES: (keyof DailyBinaries)[] = ['bun', 'gh', 'git', 'claude']
 const LAUNCHCTL = '/bin/launchctl'
@@ -136,10 +137,12 @@ export const launchd: AgentScheduler = {
 export interface InstalledAgents {
   plistPath: string
   weekPlistPath: string | null
+  duetPlistPath: string | null
 }
 
 export interface RemovedAgents {
   weekAgent: boolean
+  duetAgent: boolean
 }
 
 interface AgentSpec {
@@ -160,11 +163,25 @@ const writeAndLoadOne = async (
   return scheduler.pathIn(agentsDir, label)
 }
 
-const writeAndLoadAgent = async (
-  run: Runner,
-  { binaries, schedule, weekClose }: Pick<DailyConfig, 'binaries' | 'schedule' | 'weekClose'>,
-  paths: AgentPaths,
-): Promise<InstalledAgents> => {
+type AgentsConfig = Pick<DailyConfig, 'binaries' | 'schedule' | 'weekClose' | 'duet'>
+
+const isInstalled = async (scheduler: AgentScheduler, agentsDir: string, label: string): Promise<boolean> =>
+  (await stat(scheduler.pathIn(agentsDir, label)).catch(() => null)) !== null
+
+const duetRunTimes = ({ schedule, weekClose }: Pick<DailyConfig, 'schedule' | 'weekClose'>): AgentRunTime[] => [
+  ...agentRunTimes(schedule, DUET_PUBLISH_LEAD_MINUTES),
+  ...(weekClose ? [weekCloseRunTime(weekClose, DUET_PUBLISH_LEAD_MINUTES)] : []),
+]
+
+const writeAndLoadDuetAgent = async (run: Runner, { duet, ...config }: AgentsConfig, paths: AgentPaths): Promise<string | null> => {
+  if (duet) return writeAndLoadOne(run, config, { label: DUET_AGENT_LABEL, jobArgs: ['duet', '--scheduled'], runTimes: duetRunTimes(config) }, paths)
+  const { scheduler = launchd, agentsDir = scheduler.agentsDir() } = paths
+  if (await isInstalled(scheduler, agentsDir, DUET_AGENT_LABEL)) await scheduler.unload(run, agentsDir, DUET_AGENT_LABEL)
+  return null
+}
+
+const writeAndLoadAgent = async (run: Runner, config: AgentsConfig, paths: AgentPaths): Promise<InstalledAgents> => {
+  const { binaries, schedule, weekClose } = config
   const plistPath = await writeAndLoadOne(run, { binaries }, { label: AGENT_LABEL, jobArgs: ['--scheduled'], runTimes: agentRunTimes(schedule) }, paths)
   if (weekClose) {
     const weekPlistPath = await writeAndLoadOne(
@@ -173,11 +190,11 @@ const writeAndLoadAgent = async (
       { label: WEEK_AGENT_LABEL, jobArgs: ['semana', '--scheduled'], runTimes: [weekCloseRunTime(weekClose)] },
       paths,
     )
-    return { plistPath, weekPlistPath }
+    return { plistPath, weekPlistPath, duetPlistPath: await writeAndLoadDuetAgent(run, config, paths) }
   }
   const { scheduler = launchd, agentsDir = scheduler.agentsDir() } = paths
   await scheduler.unload(run, agentsDir, WEEK_AGENT_LABEL)
-  return { plistPath, weekPlistPath: null }
+  return { plistPath, weekPlistPath: null, duetPlistPath: await writeAndLoadDuetAgent(run, config, paths) }
 }
 
 export const installAgent = async (
@@ -187,26 +204,26 @@ export const installAgent = async (
   agentsDir?: string,
   scheduler: AgentScheduler = launchd,
 ): Promise<InstalledAgents> => {
-  const { schedule, weekClose } = await loadConfig(home)
+  const { schedule, weekClose, duet } = await loadConfig(home)
   const resolved = await Promise.all(BINARY_NAMES.map(async (name) => [name, await resolveBinary(run, scheduler.shell, name)] as const))
   const binaries = Object.fromEntries(resolved) as Record<keyof DailyBinaries, string>
   const raw = JSON.parse(await readFile(configPath(home), 'utf8')) as Record<string, unknown>
   await writeFile(configPath(home), `${JSON.stringify({ ...raw, binaries }, null, 2)}\n`)
   await buildPage(run, binaries.bun, repoDir)
-  return writeAndLoadAgent(run, { binaries, schedule, weekClose }, { home, repoDir, agentsDir, scheduler })
+  return writeAndLoadAgent(run, { binaries, schedule, weekClose, duet }, { home, repoDir, agentsDir, scheduler })
 }
 
 export const reloadAgent = async (run: Runner, config: DailyConfig, paths: AgentPaths): Promise<boolean> => {
   const { scheduler = launchd, agentsDir = scheduler.agentsDir() } = paths
-  const installed = await stat(scheduler.pathIn(agentsDir, AGENT_LABEL)).catch(() => null)
-  if (!installed) return false
+  if (!(await isInstalled(scheduler, agentsDir, AGENT_LABEL))) return false
   await writeAndLoadAgent(run, config, paths)
   return true
 }
 
 export const uninstallAgent = async (run: Runner, agentsDir?: string, scheduler: AgentScheduler = launchd): Promise<RemovedAgents> => {
   const dir = agentsDir ?? scheduler.agentsDir()
-  const weekAgent = (await stat(scheduler.pathIn(dir, WEEK_AGENT_LABEL)).catch(() => null)) !== null
-  await Promise.all([AGENT_LABEL, WEEK_AGENT_LABEL].map((label) => scheduler.unload(run, dir, label)))
-  return { weekAgent }
+  const [weekAgent, duetAgent] = await Promise.all([isInstalled(scheduler, dir, WEEK_AGENT_LABEL), isInstalled(scheduler, dir, DUET_AGENT_LABEL)])
+  const labels = [AGENT_LABEL, WEEK_AGENT_LABEL, ...(duetAgent ? [DUET_AGENT_LABEL] : [])]
+  await Promise.all(labels.map((label) => scheduler.unload(run, dir, label)))
+  return { weekAgent, duetAgent }
 }

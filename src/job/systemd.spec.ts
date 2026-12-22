@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Runner } from '../collectors/run'
 import { DEFAULT_SCHEDULE, agentRunTimes } from '../domain/schedule'
-import { AGENT_LABEL, WEEK_AGENT_LABEL, installAgent, reloadAgent, uninstallAgent } from './launchAgent'
+import { AGENT_LABEL, DUET_AGENT_LABEL, WEEK_AGENT_LABEL, installAgent, reloadAgent, uninstallAgent } from './launchAgent'
 import { loadConfig } from '../collectors/config'
 import { buildService, buildTimer, systemd } from './systemd'
 
@@ -71,11 +71,21 @@ describe('systemd agents', () => {
   it('installs and starts both timers', async () => {
     const { home, agentsDir, unitPath, run } = setup()
     const agents = await installAgent(run, home, '/w/Daily', agentsDir, systemd)
-    expect(agents).toEqual({ plistPath: unitPath(AGENT_LABEL, 'timer'), weekPlistPath: unitPath(WEEK_AGENT_LABEL, 'timer') })
+    expect(agents).toEqual({ plistPath: unitPath(AGENT_LABEL, 'timer'), weekPlistPath: unitPath(WEEK_AGENT_LABEL, 'timer'), duetPlistPath: null })
     expect(readFileSync(unitPath(AGENT_LABEL, 'service'), 'utf8')).toContain('"/opt/bun/bin/bun"')
     expect(run.calls).toEqual(
       [AGENT_LABEL, WEEK_AGENT_LABEL].flatMap((label) => ['--user daemon-reload', `--user enable ${label}.timer`, `--user restart ${label}.timer`]),
     )
+  })
+
+  it('starts the Duet timer 25 minutes before each daily and the Friday close', async () => {
+    const { home, agentsDir, unitPath, run } = setup()
+    const config = { ...(await loadConfig(home)), duet: { folderId: 'carpeta' } }
+    await installAgent(run, home, '/w/Daily', agentsDir, systemd)
+    await reloadAgent(run, config, { home, repoDir: '/w/Daily', agentsDir, scheduler: systemd })
+    const timer = readFileSync(unitPath(DUET_AGENT_LABEL, 'timer'), 'utf8')
+    expect(timer).toContain('OnCalendar=Mon *-*-* 10:35:00')
+    expect(timer).toContain('OnCalendar=Fri *-*-* 17:35:00')
   })
 
   it('reloads with the new schedule and drops the Friday timer when weekClose is null', async () => {
@@ -98,7 +108,7 @@ describe('systemd agents', () => {
   it('removes both timers and their services', async () => {
     const { home, agentsDir, unitPath, run } = setup()
     await installAgent(run, home, '/w/Daily', agentsDir, systemd)
-    expect(await uninstallAgent(run, agentsDir, systemd)).toEqual({ weekAgent: true })
+    expect(await uninstallAgent(run, agentsDir, systemd)).toEqual({ weekAgent: true, duetAgent: false })
     expect([AGENT_LABEL, WEEK_AGENT_LABEL].some((label) => existsSync(unitPath(label, 'timer')) || existsSync(unitPath(label, 'service')))).toBe(false)
     expect(run.calls).toContain(`--user disable --now ${AGENT_LABEL}.timer`)
   })

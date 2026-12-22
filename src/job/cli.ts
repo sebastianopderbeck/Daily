@@ -10,9 +10,11 @@ import { currentPlatform } from '../collectors/platform'
 import { writeScript } from '../collectors/claudeScript'
 import { readSlackRequests } from '../collectors/slackRequests'
 import { crossRequests } from '../collectors/requestCross'
+import { publishToDrive, readDuetText } from '../collectors/duetDrive'
 import { parseCliArgs, type CliArgs } from './args'
 import { runDaily, type DailyDeps } from './runDaily'
 import { runWeekClose, skipsLateWeekClose } from './runWeekClose'
+import { runDuet } from './runDuet'
 import { withRunLock } from './runLock'
 import { installAgent, launchd, uninstallAgent } from './launchAgent'
 import { systemd } from './systemd'
@@ -50,6 +52,8 @@ const jobDeps = (home: string, config: DailyConfig): DailyDeps => {
     writeScript,
     readSlackRequests,
     crossRequests,
+    publishToDrive,
+    readDuetText,
     open: (url) => openPage(run, platform, url),
     log: (line) => console.log(line),
   }
@@ -70,6 +74,12 @@ const runWeek = async ({ noOpen, scheduled }: CliArgs): Promise<void> => {
   const result = await withRunLock(home, async () => runWeekClose(jobDeps(home, await loadConfig(home)), { noOpen, scheduled }))
   if (result.generated.length === 0) return
   console.log(`[daily] semana lista: ${result.generated.join(', ')}${openedSuffix(result.opened)}`)
+}
+
+const runDuetPublish = async ({ scheduled }: CliArgs): Promise<void> => {
+  const home = dailyHome()
+  const published = await runDuet(jobDeps(home, await loadConfig(home)), { scheduled })
+  if (published) console.log(`[daily] duet: publiqué ${published}`)
 }
 
 const scheduleSummary = ({ schedule, changed, reloaded, siteUpdated }: ScheduleResult): string => {
@@ -100,6 +110,7 @@ const main = async (): Promise<void> => {
     return
   }
   if (args.command === 'semana') return runWeek(args)
+  if (args.command === 'duet') return runDuetPublish(args)
   return runJob(args)
 }
 

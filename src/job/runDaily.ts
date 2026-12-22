@@ -1,16 +1,18 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
-import type { DayKey, PendingFile, Topic } from '../domain/types'
+import type { DayKey, DuetText, PendingFile, Topic } from '../domain/types'
 import { advanceCoverage, dayKeyOf, dayRange, daysToGenerate } from '../domain/days'
 import { isLateRun } from '../domain/schedule'
 import { dailyWindow, windowStatusOf, windowsToGenerate } from '../domain/dailyWindows'
 import { attachPullRequests } from '../domain/crossref'
 import { ruleNecesito } from '../domain/ruleScript'
 import { buildScriptInput } from '../domain/scriptInput'
+import { isFreshText } from '../domain/duetText'
+import { formatLocalTime } from '../domain/timezone'
 import { MAX_PARALLEL_SCRIPTS } from '../domain/thresholds'
 import { mapWithLimit } from './concurrency'
 import { readPendingFile, readRecentWindowFiles, writeDayFile, writeWindowFile } from './site'
-import { readSlack, updatePending } from './runPending'
+import { readSlack, readSlackOrDuet, updatePending } from './runPending'
 import {
   buildPeriodFile,
   collectPeriod,
@@ -40,6 +42,11 @@ const writeState = async (home: string, state: DailyState): Promise<void> => {
 
 const periodLabel = ({ kind, key }: Period): string => (kind === 'ventana' ? `ventana ${key}` : key)
 
+const ownSummaries = (collected: CollectedPeriod, summaries: Record<string, string>): Record<string, string> => {
+  const ownIds = new Set(collected.topics.map((topic) => topic.id))
+  return Object.fromEntries(Object.entries(summaries).filter(([id]) => ownIds.has(id)))
+}
+
 const scriptFor = async (
   deps: DailyDeps,
   collected: CollectedPeriod,
@@ -63,8 +70,7 @@ const scriptFor = async (
   })
   try {
     const { script, topicSummaries } = await deps.writeScript({ run: deps.run, claudeBin: deps.config.binaries.claude, input })
-    const ownIds = new Set(collected.topics.map((topic) => topic.id))
-    return { script, topicSummaries: Object.fromEntries(Object.entries(topicSummaries).filter(([id]) => ownIds.has(id))) }
+    return { script, topicSummaries: ownSummaries(collected, topicSummaries) }
   } catch (error) {
     deps.log(`[daily] ${periodLabel(collected)}: claude falló (${messageOf(error)}), uso el texto por reglas`)
     return rules
@@ -79,6 +85,18 @@ const readPrevious = async (deps: DailyDeps): Promise<{ previous: PendingFile | 
       return null
     },
   )
+
+const readDuet = async (deps: DailyDeps, folderId: string, day: DayKey, now: Date): Promise<DuetText | null> => {
+  try {
+    const text = await deps.readDuetText({ run: deps.run, claudeBin: deps.config.binaries.claude, folderId, day })
+    const usable = text !== null && isFreshText(text, now)
+    deps.log(`[daily] duet: ${usable ? `uso el texto de las ${formatLocalTime(text.generatedAt)}` : 'no hay un texto de hoy, sigo como siempre'}`)
+    return usable ? text : null
+  } catch (error) {
+    deps.log(`[daily] duet: no pude leer el texto (${messageOf(error)}), sigo como siempre`)
+    return null
+  }
+}
 
 const windowsFor = async (deps: DailyDeps, now: Date, day: DayKey | undefined): Promise<DayKey[]> => {
   const { schedule } = deps.config
@@ -109,7 +127,10 @@ export const runDaily = async (
 
   const pendingRead = deps.config.slack && !day ? await readPrevious(deps) : null
   const previous = pendingRead?.previous ?? null
-  const slackRead = pendingRead ? readSlack(deps, previous, now) : null
+  const { duet } = deps.config
+  const duetRead = duet && !day && windows.includes(today) ? readDuet(deps, duet.folderId, today, now) : null
+  const readRequests = () => (duetRead ? duetRead.then((text) => readSlackOrDuet(deps, previous, text, now)) : readSlack(deps, previous, now))
+  const slackRead = pendingRead ? readRequests() : null
   const monday = await fetchMondayResult(deps)
   const collected = await Promise.all(periodsFor(deps, days, windows).map((period) => collectPeriod(deps, period)))
   const linked = await fetchLinkedResult(deps, collected, monday)
@@ -120,9 +141,13 @@ export const runDaily = async (
         .then((read) => updatePending(deps, { previous, read, collected, monday, linked, now }))
         .catch((error: unknown) => deps.log(`[daily] slack: no pude actualizar pendientes (${messageOf(error)})`))
     : Promise.resolve()
+  const duetText = await duetRead
   const written = await mapWithLimit(collected, MAX_PARALLEL_SCRIPTS, async (item) => ({
     item,
-    written: await scriptFor(deps, item, topicsByDay, monday, now),
+    written:
+      duetText && item.kind === 'ventana' && item.key === today
+        ? { script: duetText.script, topicSummaries: ownSummaries(item, duetText.topicSummaries) }
+        : await scriptFor(deps, item, topicsByDay, monday, now),
   }))
   await pending
 

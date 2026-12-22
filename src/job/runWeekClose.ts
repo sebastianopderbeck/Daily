@@ -16,7 +16,7 @@ import {
   type Period,
 } from './periods'
 
-const closingPeriod = (key: DayKey, today: DayKey, now: Date): Period => ({
+export const closingPeriod = (key: DayKey, today: DayKey, now: Date): Period => ({
   kind: 'dia',
   key,
   range: key === today ? { start: dayRange(today).start, end: now } : dayRange(key),
