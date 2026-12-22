@@ -26,6 +26,13 @@
   }
 }
 
+@keyframes pregunta-se-va {
+  to {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
 ::view-transition-group(root) {
   animation-duration: 240ms;
   animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
@@ -40,9 +47,18 @@
   animation: none;
 }
 
+html:active-view-transition-type(reubica)::view-transition-group(*) {
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(root) {
     animation-duration: 150ms;
+  }
+
+  html:active-view-transition-type(reubica)::view-transition-group(*) {
+    animation: none;
   }
 }
 
@@ -61,5 +77,9 @@
 
   html:active-view-transition-type(atras)::view-transition-new(root) {
     animation-name: pagina-entra-desde-la-izquierda;
+  }
+
+  html:active-view-transition-type(reubica)::view-transition-old(.pregunta):only-child {
+    animation-name: pregunta-se-va;
   }
 }
