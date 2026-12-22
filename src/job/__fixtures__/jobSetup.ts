@@ -36,6 +36,7 @@ const config: DailyConfig = {
   binaries: { bun: 'bun', gh: 'gh', git: 'git', claude: 'claude' },
   schedule: DEFAULT_SCHEDULE,
   weekClose: '18:00',
+  slack: null,
 }
 
 const REPOS: Record<string, RepoRef> = {

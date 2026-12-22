@@ -80,6 +80,23 @@ describe('loadConfig', () => {
     await expect(loadConfig(homeWith({ ...validConfig, schedule }))).rejects.toThrow('config.json: Elegí al menos un día con daily')
   })
 
+  it('defaults slack to null', async () => {
+    expect((await loadConfig(homeWith(validConfig))).slack).toBeNull()
+  })
+
+  it('reads the slack channels without the leading hash', async () => {
+    const config = await loadConfig(homeWith({ ...validConfig, slack: { channels: ['soporte-web', '#producto'] } }))
+    expect(config.slack).toEqual({ channels: ['soporte-web', 'producto'] })
+  })
+
+  it('accepts slack without channels', async () => {
+    expect((await loadConfig(homeWith({ ...validConfig, slack: { channels: [] } }))).slack).toEqual({ channels: [] })
+  })
+
+  it.each([['x'], [['']]])('rejects invalid slack channels %j', async (channels) => {
+    await expect(loadConfig(homeWith({ ...validConfig, slack: { channels } }))).rejects.toThrow('config.json: falta o es inválido "slack.channels"')
+  })
+
   it('explains when there is no config file', async () => {
     await expect(loadConfig(mkdtempSync(join(tmpdir(), 'daily-empty-')))).rejects.toThrow('config.json')
   })

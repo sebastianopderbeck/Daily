@@ -19,6 +19,10 @@ export interface DailyBinaries {
   claude: string
 }
 
+export interface SlackConfig {
+  channels: string[]
+}
+
 export interface DailyConfig {
   workOwners: string[]
   workLabel: string
@@ -26,6 +30,7 @@ export interface DailyConfig {
   binaries: DailyBinaries
   schedule: DailySchedule
   weekClose: DailyTime | null
+  slack: SlackConfig | null
 }
 
 type JsonRecord = Record<string, unknown>
@@ -72,6 +77,13 @@ const parseWeekClose = (value: unknown): DailyTime | null => {
   return value
 }
 
+const parseSlack = (value: unknown): SlackConfig | null => {
+  if (value === undefined || value === null) return null
+  const channels = isRecord(value) ? value.channels : undefined
+  if (!Array.isArray(channels) || !channels.every((channel) => typeof channel === 'string' && channel.replace(/^#/, '') !== '')) throw missing('slack.channels')
+  return { channels: channels.map((channel) => String(channel).replace(/^#/, '')) }
+}
+
 export const parseConfig = (raw: unknown): DailyConfig => {
   if (!isRecord(raw)) throw missing('raíz')
   const { workOwners, monday } = raw
@@ -84,6 +96,7 @@ export const parseConfig = (raw: unknown): DailyConfig => {
     binaries: parseBinaries(raw.binaries),
     schedule: parseScheduleField(raw.schedule),
     weekClose: parseWeekClose(raw.weekClose),
+    slack: parseSlack(raw.slack),
   }
 }
 
