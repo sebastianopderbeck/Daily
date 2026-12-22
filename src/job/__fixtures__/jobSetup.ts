@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { BranchSlice, DailySchedule, DayFile, DayKey, PendingFile, RepoRef, TimeRange } from '../../domain/types'
-import type { DailyConfig, SlackConfig } from '../../collectors/config'
+import type { DailyConfig, DuetConfig, SlackConfig } from '../../collectors/config'
 import type { SessionFile } from '../../collectors/sessions'
 import type { ScriptInput } from '../../domain/scriptInput'
 import { dayKeyOf } from '../../domain/days'
@@ -19,6 +19,7 @@ export interface JobSetupOptions {
   lastCovered?: DayKey | null
   schedule?: DailySchedule
   slack?: SlackConfig | null
+  duet?: DuetConfig | null
   overrides?: Partial<DailyDeps>
 }
 
@@ -27,6 +28,7 @@ export interface JobSetup {
   home: string
   scriptInputs: ScriptInput[]
   crossInputs: CrossInput[]
+  published: { title: string; content: unknown }[]
   opened: string[]
   readDay: (day: DayKey) => DayFile
   readWindow: (day: DayKey) => DayFile
@@ -42,6 +44,7 @@ const config: DailyConfig = {
   schedule: DEFAULT_SCHEDULE,
   weekClose: '18:00',
   slack: null,
+  duet: null,
 }
 
 const REPOS: Record<string, RepoRef> = {
@@ -74,6 +77,7 @@ export const jobSetup = ({
   lastCovered = '2026-12-10',
   schedule = DEFAULT_SCHEDULE,
   slack = null,
+  duet = null,
   overrides = {},
 }: JobSetupOptions = {}): JobSetup => {
   const home = mkdtempSync(join(tmpdir(), 'daily-home-'))
@@ -82,6 +86,7 @@ export const jobSetup = ({
   if (lastCovered) writeFileSync(join(home, 'state.json'), JSON.stringify({ lastCovered }))
   const scriptInputs: ScriptInput[] = []
   const crossInputs: CrossInput[] = []
+  const published: JobSetup['published'] = []
   const opened: string[] = []
   const deps: DailyDeps = {
     home,
@@ -90,7 +95,7 @@ export const jobSetup = ({
     repoDir: '/w/Daily',
     now: () => new Date(now),
     run: async () => ({ code: 0, stdout: '', stderr: '' }),
-    config: { ...config, schedule, slack },
+    config: { ...config, schedule, slack, duet },
     readSessionDays: async (_dir: string, range: TimeRange) => sessionsByDay[dayKeyOf(range.start)] ?? [],
     resolveRepo: async (cwd) => REPOS[cwd ?? ''] ?? { owner: 'local', name: 'x', root: null, isWorktree: false },
     commitsOn: async () => [],
@@ -106,6 +111,10 @@ export const jobSetup = ({
       crossInputs.push(input)
       return { vinculos: [] }
     },
+    publishToDrive: async ({ title, content }) => {
+      published.push({ title, content: JSON.parse(content) })
+    },
+    readDuetText: async () => null,
     open: async (url) => {
       opened.push(url)
     },
@@ -116,5 +125,5 @@ export const jobSetup = ({
   const readWindow = (day: DayKey) => decodeDayFile(readFileSync(join(home, 'data', 'ventanas', `${day}.json`), 'utf8'))
   const readState = () => JSON.parse(readFileSync(join(home, 'state.json'), 'utf8')) as { lastCovered: DayKey | null }
   const readPending = () => decodePendingFile(readFileSync(join(home, 'data', 'pendientes.json'), 'utf8'))
-  return { deps, home, scriptInputs, crossInputs, opened, readDay, readWindow, readState, readPending }
+  return { deps, home, scriptInputs, crossInputs, published, opened, readDay, readWindow, readState, readPending }
 }

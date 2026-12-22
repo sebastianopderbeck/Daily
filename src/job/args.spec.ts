@@ -38,6 +38,11 @@ describe('parseCliArgs', () => {
     expect(() => parseCliArgs(['--day', '2026-12-11', 'semana'])).toThrow('--day no va con semana')
   })
 
+  it('reads the duet command and rejects --day with it', () => {
+    expect(parseCliArgs(['duet', '--scheduled'])).toEqual({ command: 'duet', noOpen: false, scheduled: true, scheduleArgs: [] })
+    expect(() => parseCliArgs(['duet', '--day', '2026-12-11'])).toThrow('--day no va con duet')
+  })
+
   it('rejects a malformed day', () => {
     expect(() => parseCliArgs(['--day', '10/12'])).toThrow('--day')
   })

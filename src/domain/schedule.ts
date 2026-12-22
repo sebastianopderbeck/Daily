@@ -107,11 +107,11 @@ export const parseScheduleArgs = (args: string[], current: DailySchedule): Daily
 
 export const formatSchedule = (schedule: DailySchedule): string => SCHEDULE_DAYS.map((day) => `${day} ${schedule[day] ?? 'sin daily'}`).join(' · ')
 
-export const agentRunTimes = (schedule: DailySchedule): AgentRunTime[] =>
+export const agentRunTimes = (schedule: DailySchedule, leadMinutes = RUN_LEAD_MINUTES): AgentRunTime[] =>
   SCHEDULE_DAYS.flatMap((day, index) => {
     const minutes = minutesOf(schedule[day])
     if (minutes === null) return []
-    const runMinutes = minutes - RUN_LEAD_MINUTES
+    const runMinutes = Math.max(0, minutes - leadMinutes)
     return [{ weekday: index + 1, hour: Math.floor(runMinutes / 60), minute: runMinutes % 60 }]
   })
 

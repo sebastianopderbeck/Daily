@@ -1,4 +1,4 @@
-import type { DayFile, PendingFile, PendingRequest, SlackReadError, SlackRequest, TimeRange } from '../domain/types'
+import type { DayFile, DuetText, PendingFile, PendingRequest, SlackReadError, SlackRequest, TimeRange } from '../domain/types'
 import { SlackNotConnectedError } from '../collectors/slackRequests'
 import { buildCrossInput, buildEvidence, extraEvidenceDays, promptsByTopic, proposalsFrom, type EvidenceSource } from '../domain/crossEvidence'
 import { crossTimeoutMs, NO_TIME_TO_CROSS } from '../domain/pendingBudget'
@@ -6,6 +6,7 @@ import { EMPTY_PENDING } from '../domain/pendingFileCodec'
 import { pendingStatusOf } from '../domain/pendingStatus'
 import { addNewRequests, mergeProposals, refreshPullRequests, settleRequests } from '../domain/pendingStore'
 import { requestsInRange, slackReadRange } from '../domain/slackRange'
+import { coveringSlack } from '../domain/duetText'
 import { messageOf, type CollectedPeriod, type DailyDeps, type LinkedStories, type MondayResult } from './periods'
 import { readRecentDayFiles, writePendingFile } from './site'
 
@@ -36,6 +37,17 @@ export const readSlack = async (deps: DailyDeps, previous: PendingFile | null, n
     const kind = error instanceof SlackNotConnectedError ? 'sin-conector' : 'falla'
     return { kind: 'error', error: { kind, message: messageOf(error) } }
   }
+}
+
+export const readSlackOrDuet = async (deps: DailyDeps, previous: PendingFile | null, text: DuetText | null, now: Date): Promise<SlackReadOutcome> => {
+  const wanted = slackReadRange({ readUntil: previous?.readUntil ?? null, schedule: deps.config.schedule, now })
+  const covering = coveringSlack(text, wanted)
+  if (!covering) {
+    if (text) deps.log('[daily] slack: Duet no trajo todos los pedidos, los leo acá')
+    return readSlack(deps, previous, now)
+  }
+  deps.log('[daily] slack: uso los pedidos que leyó Duet')
+  return { kind: 'ok', range: { start: wanted.start, end: covering.range.end }, requests: covering.requests }
 }
 
 const isOpen = (request: PendingRequest): boolean => pendingStatusOf(request) !== 'hecho'

@@ -1,6 +1,6 @@
 import { cpSync, mkdirSync, readFileSync, statSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
-import type { DayFile, DayKey, SlackRequest, WeekSnapshots } from '../domain/types'
+import type { DayFile, DayKey, DuetText, SlackRequest, WeekSnapshots } from '../domain/types'
 import { dayRange } from '../domain/days'
 import { DEFAULT_SCHEDULE } from '../domain/schedule'
 import { at, mondayItem, pendingRequest, pr, prTarget, sampleDayFile, sampleWindowFile, session, slackRequest, topicOn } from '../domain/__fixtures__/builders'
@@ -582,6 +582,68 @@ describe('runDaily', () => {
       expect(statSync(pendingPath(home)).isDirectory()).toBe(true)
       expect(readFileSync(join(home, 'site', 'data.js'), 'utf8')).not.toContain('"pendientes"')
       expect(lines.some((line) => line.includes('no pude leer pendientes.json'))).toBe(true)
+    })
+  })
+
+  describe('duet', () => {
+    const slack = { channels: ['soporte-web'] }
+    const duet = { folderId: 'carpeta' }
+    const duetText = (overrides: Partial<DuetText> = {}): DuetText => ({
+      generatedAt: at('10:47', '2026-12-14'),
+      script: { ayer: ['dicho por Duet'], hoy: [], necesito: [], source: 'duet' },
+      topicSummaries: { 'acme-web-app--feat-x': 'Modales migrados', otro: 'No es de esta ventana' },
+      slack: { range: { start: at('11:00', '2026-12-11'), end: at('10:46', '2026-12-14') }, requests: [slackRequest({ at: at('12:00', '2026-12-11') })] },
+      ...overrides,
+    })
+    const windowSession = { sessionsByDay: { '2026-12-11': [workSession('s1', '2026-12-11', 'Modales')] } }
+
+    it("uses the text and the requests of Duet for today's window, without its own Slack read", async () => {
+      const readSlackRequests = vi.fn(async () => [])
+      const { deps, scriptInputs, readWindow, readDay, readPending } = setup({
+        ...windowSession,
+        slack,
+        duet,
+        overrides: { readSlackRequests, readDuetText: async () => duetText() },
+      })
+      expect((await runDaily(deps, {})).opened).toMatch(/index\.html$/)
+      expect(readWindow('2026-12-14').script).toEqual(duetText().script)
+      expect(readWindow('2026-12-14').topicSummaries).toEqual({ 'acme-web-app--feat-x': 'Modales migrados' })
+      expect(scriptInputs.some((input) => input.day === '2026-12-14')).toBe(false)
+      expect(readDay('2026-12-11').script.source).toBe('claude')
+      expect(readSlackRequests).not.toHaveBeenCalled()
+      expect(readPending().requests).toHaveLength(1)
+      expect(readPending().readUntil).toEqual(at('10:46', '2026-12-14'))
+    })
+
+    it.each([
+      ['there is no text', async () => null],
+      ['the text is old', async () => duetText({ generatedAt: at('08:00', '2026-12-14') })],
+      ['Drive fails', async () => Promise.reject(new Error('Google Drive falló'))],
+    ])('works as always when %s', async (_name, readDuetText) => {
+      const readSlackRequests = vi.fn(async () => [])
+      const { deps, readWindow } = setup({ ...windowSession, slack, duet, overrides: { readSlackRequests, readDuetText } })
+      expect((await runDaily(deps, {})).opened).toMatch(/index\.html$/)
+      expect(readWindow('2026-12-14').script.source).toBe('claude')
+      expect(readSlackRequests).toHaveBeenCalledTimes(1)
+    })
+
+    it('reads Slack itself when Duet did not cover the whole range', async () => {
+      const readSlackRequests = vi.fn(async () => [])
+      const late = duetText({ slack: { range: { start: at('09:00', '2026-12-14'), end: at('10:46', '2026-12-14') }, requests: [] } })
+      const { deps, readWindow } = setup({ ...windowSession, slack, duet, overrides: { readSlackRequests, readDuetText: async () => late } })
+      await runDaily(deps, {})
+      expect(readSlackRequests).toHaveBeenCalledTimes(1)
+      expect(readWindow('2026-12-14').script.source).toBe('duet')
+    })
+
+    it('does not look for a text without the config, with --day or after the daily', async () => {
+      const readDuetText = vi.fn(async () => duetText())
+      await runDaily(setup({ overrides: { readDuetText } }).deps, {})
+      await runDaily(setup({ duet, overrides: { readDuetText } }).deps, { day: '2026-12-11' })
+      const later = setup({ duet, now: '2026-12-14T18:00:00Z', overrides: { readDuetText } })
+      await writeWindowFile(later.home, storedWindow('2026-12-14', { range: { start: at('11:00', '2026-12-11'), end: at('11:00', '2026-12-14') } }))
+      await runDaily(later.deps, {})
+      expect(readDuetText).not.toHaveBeenCalled()
     })
   })
 })

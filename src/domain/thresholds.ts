@@ -31,3 +31,13 @@ export const PENDING_DONE_KEEP_MS = 7 * 24 * HOUR_MS
 export const PENDING_MAX_AGE_MS = 30 * 24 * HOUR_MS
 
 export const MAX_PARALLEL_SCRIPTS = 3
+
+export const DUET_PUBLISH_LEAD_MINUTES = 30
+export const DUET_ROUTINE_LEAD_MINUTES = 10
+export const DUET_MAX_AGE_MS = HOUR_MS
+export const DUET_CLOCK_SKEW_MS = 5 * MINUTE_MS
+export const DUET_READ_TIMEOUT_MS = MINUTE_MS
+export const DUET_READ_BUDGET_MS = 90_000
+export const DUET_RETRY_WAIT_MS = 15_000
+export const DUET_MAX_TOPICS = 12
+export const DUET_MAX_COMMITS = 5

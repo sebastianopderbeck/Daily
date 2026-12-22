@@ -6,7 +6,7 @@ import type { RunOptions, Runner } from '../collectors/run'
 import type { DailyConfig } from '../collectors/config'
 import { DEFAULT_SCHEDULE, agentRunTimes } from '../domain/schedule'
 import { weekCloseRunTime } from '../domain/weekClose'
-import { AGENT_LABEL, WEEK_AGENT_LABEL, buildPlist, installAgent, reloadAgent, uninstallAgent } from './launchAgent'
+import { AGENT_LABEL, DUET_AGENT_LABEL, WEEK_AGENT_LABEL, buildPlist, installAgent, reloadAgent, uninstallAgent } from './launchAgent'
 
 const params = {
   bunPath: '/opt/bin/bun',
@@ -90,6 +90,7 @@ const configWith = (schedule: DailyConfig['schedule'], weekClose: DailyConfig['w
   schedule,
   weekClose,
   slack: null,
+  duet: null,
 })
 
 describe('installAgent', () => {
@@ -164,6 +165,24 @@ describe('installAgent', () => {
     await expect(installAgent(failingWeek, home, '/w/Daily', agentsDir)).rejects.toThrow(`Falló launchctl bootstrap de ${WEEK_AGENT_LABEL}: boom`)
   })
 
+  it('installs, reloads without and removes the Duet agent', async () => {
+    const { home, agentsDir, run } = setup()
+    const raw = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')) as Record<string, unknown>
+    writeFileSync(join(home, 'config.json'), JSON.stringify({ ...raw, duet: { folderId: 'carpeta' } }))
+    const { duetPlistPath } = await installAgent(run, home, '/w/Daily', agentsDir)
+    const duetPlist = join(agentsDir, `${DUET_AGENT_LABEL}.plist`)
+    expect(duetPlistPath).toBe(duetPlist)
+    const plist = readFileSync(duetPlist, 'utf8')
+    expect(plist).toContain('<string>duet</string>\n    <string>--scheduled</string>')
+    expect(plist.match(/<key>Weekday<\/key>/g)).toHaveLength(6)
+    expect(await uninstallAgent(run, agentsDir)).toEqual({ weekAgent: true, duetAgent: true })
+    expect(existsSync(duetPlist)).toBe(false)
+
+    await installAgent(run, home, '/w/Daily', agentsDir)
+    await reloadAgent(run, configWith(DEFAULT_SCHEDULE), { home, repoDir: '/w/Daily', agentsDir })
+    expect(existsSync(duetPlist)).toBe(false)
+  })
+
   it('installs the agent with the schedule of the config', async () => {
     const { home, agentsDir, run } = setup()
     const raw = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')) as Record<string, unknown>
@@ -191,7 +210,7 @@ describe('installAgent', () => {
   it('removes the agent', async () => {
     const { home, agentsDir, run } = setup()
     const { plistPath } = await installAgent(run, home, '/w/Daily', agentsDir)
-    expect(await uninstallAgent(run, agentsDir)).toEqual({ weekAgent: true })
+    expect(await uninstallAgent(run, agentsDir)).toEqual({ weekAgent: true, duetAgent: false })
     expect(existsSync(plistPath)).toBe(false)
     expect(existsSync(join(agentsDir, `${WEEK_AGENT_LABEL}.plist`))).toBe(false)
     const bootouts = run.calls.filter((call) => call.args[0] === 'bootout').map((call) => call.args[1])
@@ -200,6 +219,6 @@ describe('installAgent', () => {
 
   it('reports no Friday agent removed when there was none', async () => {
     const { agentsDir, run } = setup()
-    expect(await uninstallAgent(run, agentsDir)).toEqual({ weekAgent: false })
+    expect(await uninstallAgent(run, agentsDir)).toEqual({ weekAgent: false, duetAgent: false })
   })
 })

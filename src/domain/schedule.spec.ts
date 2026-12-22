@@ -98,6 +98,14 @@ describe('agentRunTimes', () => {
     ])
   })
 
+  it('takes another lead and never goes before midnight', () => {
+    const only = { lun: '12:00', mar: '00:10', mie: null, jue: null, vie: null }
+    expect(agentRunTimes(only, 25)).toEqual([
+      { weekday: 1, hour: 11, minute: 35 },
+      { weekday: 2, hour: 0, minute: 0 },
+    ])
+  })
+
   it('borrows the hour for a daily on the hour', () => {
     expect(agentRunTimes({ lun: '00:05', mar: null, mie: null, jue: null, vie: null })).toEqual([{ weekday: 1, hour: 0, minute: 0 }])
   })

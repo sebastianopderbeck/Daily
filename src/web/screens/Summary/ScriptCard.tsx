@@ -21,6 +21,7 @@ interface ResetButtonProps {
 const noteFor = (isEdited: boolean, script: DailyScript, isEmpty: boolean): string | null => {
   if (isEdited) return 'Editado por vos'
   if (script.source === 'rules' && !isEmpty) return 'Armado por reglas: Claude no respondió'
+  if (script.source === 'duet' && !isEmpty) return 'Armado por Duet'
   return null
 }
 

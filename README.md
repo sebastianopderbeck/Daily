@@ -69,6 +69,7 @@ Nada de lo tuyo vive en el repo: config, datos, página generada y logs quedan e
    | `schedule` | Opcional. La hora de tu daily por día, de `lun` a `vie`, en formato `HH:MM` (hora de Argentina); `null` si ese día no hay daily. Sin este campo, de lunes a viernes a las 11:00. Si lo cambiás a mano, corré `bun run install-agent` para reprogramar el agente (o usá `bun run daily schedule`, que lo hace solo). |
    | `weekClose` | Opcional. La hora del cierre del viernes, en formato `"HH:MM"` (hora de Argentina), o `null` para no tener agente de la semana. Sin este campo, `"18:00"`. Después de cambiarlo, corré `bun run install-agent`. |
    | `slack.channels` | Opcional. Los canales de Slack (sin `#`, aunque lo escribas se saca) que se leen además de tus DMs, menciones e hilos. Sin `slack`, no se lee Slack y no aparece la tab Pendientes. Si el valor es inválido, la corrida falla con `config.json: falta o es inválido "slack.channels"`. |
+   | `duet.folderId` | Opcional. La carpeta de tu Google Drive por la que la app y Claude Duet se pasan datos (ver "Integración con Claude Duet"). Sin este campo, o con `null`, no se usa Duet. Después de cambiarlo, corré `bun run install-agent`. |
 
    Para ver los IDs de las columnas, en el tablero abrí el menú de la columna → Settings → "Customize column"; el ID aparece al pie. También podés usar el [API playground](https://monday.com/developers/v2/try-it-yourself) con `query { boards(ids: <id>) { columns { id title type } } }`.
 
@@ -114,6 +115,38 @@ Antes, conectá Slack en claude.ai → Configuración → Conectores. Si el cone
 - **Qué no lee**: `semana` y `--day` nunca leen Slack; publican lo que ya está guardado.
 - **Costo**: del orden de USD 1 o 2 por corrida de la daily.
 
+## Integración con Claude Duet
+
+Si usás Claude Duet para que te arme el texto de la daily, la app y Duet se pueden repartir el trabajo. Es opcional: aparece solo si ponés `duet` en la config.
+
+- **De la app a Duet**: 30 minutos antes de cada daily, y 30 antes del cierre del viernes, un agente publica un resumen de tus sesiones de Claude Code: tiempo por tema y por repo, con los PRs de cada tema. Duet no puede ver tus sesiones, así que ese dato solo sale de acá.
+- **De Duet a la app**: la corrida de la daily busca el texto que Duet ya escribió. Si está y es de la última hora, usa ese texto en "Daily a daily" y los pedidos de Slack que leyó Duet, y se ahorra esas dos llamadas a `claude -p`. El texto de "Día" lo sigue escribiendo la app.
+- **Si algo falla** (Drive no autorizado, sin archivo, archivo vacío, texto viejo o con otro formato), la corrida sigue como siempre y la página se abre igual. El motivo queda en `~/.daily/logs/daily.log`.
+
+Los datos pasan por archivos de texto en una carpeta de tu Google Drive, que la app lee y escribe con `claude -p` y el conector de Drive de claude.ai: no hace falta otro token ni otro servicio. El conector no puede reescribir un archivo, así que queda uno nuevo por día; los viejos los podés borrar cuando quieras.
+
+- **Qué sale de tu máquina**: título, repo, rama y tiempo de cada tema de trabajo, sus PRs, los títulos de sus últimos commits y, en la semana, el resumen de cada tema. Si leés Slack, también los nombres de tus canales y desde cuándo falta leer. Nunca tus prompts, el contenido de las sesiones, el texto de Slack ni tus otros proyectos.
+- **Permisos**: para publicar, `claude` solo puede crear archivos; para leer, solo buscar y leer. No puede compartir, mover ni borrar nada.
+
+Para prenderla:
+
+1. En claude.ai → Configuración → Conectores, conectá Google Drive.
+2. Creá una carpeta en tu Drive, sin compartirla, y copiá su ID: es lo que va después de `folders/` en la URL.
+3. Agregala a `~/.daily/config.json` y reinstalá los agentes:
+
+   ```json
+   "duet": { "folderId": "1AbCdEf" }
+   ```
+
+   ```sh
+   bun run install-agent
+   bun run daily duet   # publica ahora, para probar
+   ```
+
+4. Pedile a Duet que lea y escriba esos archivos. El formato y los horarios están en [docs/duet.md](docs/duet.md).
+
+El `schedule` de la app tiene que tener la hora real de tu daily, porque de ahí salen los horarios de los dos lados.
+
 ## Uso a mano
 
 ```sh
@@ -122,6 +155,7 @@ bun run daily --no-open          # igual, sin abrir el navegador
 bun run daily --day 2026-12-10   # regenera un día puntual y la ventana de la daily de ese día
 bun run daily semana             # arma lo que va de la semana hasta ahora y la abre en "Semana"
 bun run daily semana --no-open   # igual, sin abrir el navegador
+bun run daily duet               # publica el resumen para Duet (la semana, si ya es la hora del cierre del viernes)
 ```
 
 `semana` no avanza el estado: la próxima corrida de la daily rehace con Claude los días que armó. Como la del viernes, cae en "Semana" una sola vez por corrida. Las corridas toman un lock (`~/.daily/run.lock`) para no pisarse entre sí; el de una corrida que quedó cortada (por ejemplo, al apagar la Mac) se descarta solo.
@@ -155,7 +189,7 @@ bun run install-agent
 ## Desinstalar
 
 ```sh
-bun run uninstall-agent   # saca los dos agentes
+bun run uninstall-agent   # saca los agentes
 rm -rf ~/.daily
 security delete-generic-password -s daily-monday   # solo en macOS
 ```

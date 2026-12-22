@@ -104,6 +104,11 @@ describe('Summary', () => {
     expect(screen.getAllByText('No hubo sesiones de trabajo este día').length).toBeGreaterThan(0)
   })
 
+  it('says when the text came from Duet', () => {
+    renderSummary(dayFile({ script: { ayer: ['Migré los modales'], hoy: [], necesito: [], source: 'duet' } }))
+    expect(screen.getByText('Armado por Duet')).toBeInTheDocument()
+  })
+
   it('paints the timeline with the state of the story', () => {
     renderSummary(
       dayFile({

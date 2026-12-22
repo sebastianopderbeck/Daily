@@ -46,6 +46,8 @@ export interface RepoShare {
   pctLabel: string
 }
 
+type TopicsFile = Pick<DayFile, 'topics'>
+
 interface RepoTime {
   repo: string
   isWork: boolean
@@ -62,7 +64,7 @@ export const weekWorkMs = (files: DayFile[]): number => files.reduce((total, fil
 
 const repoName = (repo: string): string => repo.split('/')[1] ?? repo
 
-const visibleTopics = (file: DayFile, showOthers: boolean): Topic[] => file.topics.filter((topic) => topic.isWork || showOthers)
+const visibleTopics = (file: TopicsFile, showOthers: boolean): Topic[] => file.topics.filter((topic) => topic.isWork || showOthers)
 
 const intervalsOf = (topics: Topic[]): TimeRange[] => topics.flatMap((topic) => topic.intervals)
 
@@ -82,7 +84,7 @@ const rankedRepos = (topics: Topic[]): RepoLegendItem[] => {
   ]
 }
 
-const weekTopics = (files: DayFile[], showOthers: boolean): Topic[] => files.flatMap((file) => visibleTopics(file, showOthers))
+const weekTopics = (files: TopicsFile[], showOthers: boolean): Topic[] => files.flatMap((file) => visibleTopics(file, showOthers))
 
 const dayBarSlices = (topics: Topic[], legend: RepoLegendItem[]): TimeSlice[] => {
   const times = repoTimes(topics)
@@ -120,7 +122,7 @@ export const weekTimeChart = (files: DayFile[], weekStart: DayKey, showOthers: b
   }
 }
 
-export const repoShares = (files: DayFile[], showOthers: boolean): RepoShare[] => {
+export const repoShares = (files: TopicsFile[], showOthers: boolean): RepoShare[] => {
   const topics = weekTopics(files, showOthers)
   const times = repoTimes(topics)
   const ranked = rankedRepos(topics).map((item) => ({ item, ms: times.find((time) => time.repo === item.repo)?.ms ?? 0 }))
