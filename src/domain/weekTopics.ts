@@ -65,7 +65,7 @@ const joinTopic = (occurrences: TopicOnDay[]): WeekTopic => {
   }
 }
 
-export const aggregateTopics = (files: DayFile[], showOthers: boolean): WeekTopic[] => {
+export const aggregateTopics = (files: Pick<DayFile, 'day' | 'topics'>[], showOthers: boolean): WeekTopic[] => {
   const occurrences = files.flatMap((file) => file.topics.filter((topic) => showOthers || topic.isWork).map((topic) => ({ day: file.day, topic })))
   const byId = occurrences.reduce((groups, occurrence) => {
     groups.set(occurrence.topic.id, [...(groups.get(occurrence.topic.id) ?? []), occurrence])

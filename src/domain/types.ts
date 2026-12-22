@@ -101,7 +101,7 @@ export interface DailyScript {
   ayer: string[]
   hoy: string[]
   necesito: string[]
-  source: 'claude' | 'rules'
+  source: 'claude' | 'rules' | 'duet'
 }
 
 export interface DayStats {
@@ -237,6 +237,18 @@ export interface PendingRequest extends SlackRequest {
 export interface SlackReadError {
   kind: 'sin-conector' | 'falla'
   message: string
+}
+
+export interface DuetSlack {
+  range: TimeRange
+  requests: SlackRequest[]
+}
+
+export interface DuetText {
+  generatedAt: Date
+  script: DailyScript
+  topicSummaries: Record<string, string>
+  slack: DuetSlack | null
 }
 
 export interface PendingRun {

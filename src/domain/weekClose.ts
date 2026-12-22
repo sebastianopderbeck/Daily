@@ -10,8 +10,8 @@ const MINUTES_PER_HOUR = 60
 
 const latest = (a: DayKey, b: DayKey): DayKey => (a > b ? a : b)
 
-export const weekCloseRunTime = (time: DailyTime): AgentRunTime => {
-  const minutes = parseDailyTime(time) ?? 0
+export const weekCloseRunTime = (time: DailyTime, leadMinutes = 0): AgentRunTime => {
+  const minutes = Math.max(0, (parseDailyTime(time) ?? 0) - leadMinutes)
   return { weekday: WEEK_CLOSE_WEEKDAY, hour: Math.floor(minutes / MINUTES_PER_HOUR), minute: minutes % MINUTES_PER_HOUR }
 }
 
