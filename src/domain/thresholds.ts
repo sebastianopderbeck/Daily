@@ -23,5 +23,11 @@ export const MONDAY_TIMEOUT_MS = 30_000
 export const MONDAY_ITEMS_PER_QUERY = 100
 export const RUN_LOCK_TIMEOUT_MS = 15 * MINUTE_MS
 export const RUN_LOCK_POLL_MS = 1_000
+export const SLACK_TIMEOUT_MS = 3 * MINUTE_MS
+export const PENDING_BUDGET_MS = 4 * MINUTE_MS
+export const MIN_CROSS_MS = 20_000
+export const STALE_REQUEST_MS = 24 * HOUR_MS
+export const PENDING_DONE_KEEP_MS = 7 * 24 * HOUR_MS
+export const PENDING_MAX_AGE_MS = 30 * 24 * HOUR_MS
 
 export const MAX_PARALLEL_SCRIPTS = 3

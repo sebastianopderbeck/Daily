@@ -1,4 +1,19 @@
-import type { BranchSlice, Commit, DayFile, DayKey, MondayItem, PullRequest, RepoRef, SessionDay, Timeline, Topic } from '../types'
+import type {
+  BranchSlice,
+  Commit,
+  DayFile,
+  DayKey,
+  LinkTarget,
+  MondayItem,
+  PendingFile,
+  PendingRequest,
+  PullRequest,
+  RepoRef,
+  SessionDay,
+  SlackRequest,
+  Timeline,
+  Topic,
+} from '../types'
 import type { ResolvedSession } from '../topics'
 import { dayRange } from '../days'
 import { dayStrip } from '../timeline'
@@ -158,5 +173,47 @@ export const topicOn = (day: DayKey, from: string, to: string, overrides: Partia
   start: at(from, day),
   end: at(to, day),
   intervals: [{ start: at(from, day), end: at(to, day) }],
+  ...overrides,
+})
+
+export const slackRequest = (overrides: Partial<SlackRequest> = {}): SlackRequest => ({
+  permalink: 'https://acme.slack.com/archives/C1/p1',
+  place: { kind: 'canal', channel: 'dev' },
+  author: 'Ana',
+  at: at('10:00'),
+  quote: 'Falta el filtro por fecha',
+  title: 'Agregar filtro por fecha',
+  kind: 'cambio',
+  forMe: 'seguro',
+  ...overrides,
+})
+
+export const pendingRequest = (overrides: Partial<PendingRequest> = {}): PendingRequest => ({
+  ...slackRequest(),
+  firstSeen: at('11:00'),
+  doneAt: null,
+  links: [],
+  ...overrides,
+})
+
+export const prTarget = (overrides: Partial<Extract<LinkTarget, { kind: 'pr' }>> = {}): Extract<LinkTarget, { kind: 'pr' }> => ({
+  kind: 'pr',
+  repo: 'acme/web-app',
+  number: 421,
+  title: 'Filtro por fecha',
+  url: 'https://github.com/acme/web-app/pull/421',
+  state: 'OPEN',
+  isDraft: false,
+  createdAt: at('12:00'),
+  mergedAt: null,
+  lastCommitAt: null,
+  ...overrides,
+})
+
+export const pendingFile = (overrides: Partial<PendingFile> = {}): PendingFile => ({
+  readFrom: at('11:00', '2026-12-18'),
+  readUntil: at('10:55', '2026-12-21'),
+  lastRun: { at: at('10:55', '2026-12-21'), slackError: null, crossError: null },
+  requests: [],
   ...overrides,
 })

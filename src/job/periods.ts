@@ -1,18 +1,33 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { Commit, DailyScript, DayFile, DayKey, Landing, MondayItem, PeriodKind, PullRequest, RepoRef, TimeRange, Topic } from '../domain/types'
+import type {
+  Commit,
+  DailyScript,
+  DayFile,
+  DayKey,
+  Landing,
+  MondayItem,
+  PendingFile,
+  PeriodKind,
+  PullRequest,
+  RepoRef,
+  TimeRange,
+  Topic,
+} from '../domain/types'
 import type { DailyConfig } from '../collectors/config'
 import type { Runner } from '../collectors/run'
 import type { readSessionDays } from '../collectors/sessions'
 import type { fetchPullRequests } from '../collectors/github'
 import type { writeScript } from '../collectors/claudeScript'
+import type { readSlackRequests } from '../collectors/slackRequests'
+import type { crossRequests } from '../collectors/requestCross'
 import { dailyAtOn, dailyMinutesOn, targetDaily } from '../domain/schedule'
 import { buildTopics, computeStats, isDefaultBranch, type ResolvedSession } from '../domain/topics'
 import { attachPullRequests, isWaitingReview, itemsNamedBy, missingStoryIds, prCommitsWithin } from '../domain/crossref'
 import { buildStrips, dayStrip } from '../domain/timeline'
 import { ruleScript } from '../domain/ruleScript'
 import { scriptTopicsFor } from '../domain/scriptInput'
-import { readRecentDayFiles, readRecentWeekSnapshots, readRecentWindowFiles, recordMondaySnapshot, writeSite } from './site'
+import { readRecentDayFiles, readRecentWeekSnapshots, readPendingFile, readRecentWindowFiles, recordMondaySnapshot, writeSite } from './site'
 
 export interface DailyDeps {
   home: string
@@ -29,6 +44,8 @@ export interface DailyDeps {
   fetchMonday: () => Promise<{ items: MondayItem[]; boardUrl: string | null }>
   fetchLinkedStories: (ids: string[]) => Promise<MondayItem[]>
   writeScript: typeof writeScript
+  readSlackRequests: typeof readSlackRequests
+  crossRequests: typeof crossRequests
   open: (url: string) => Promise<void>
   log: (line: string) => void
 }
@@ -185,6 +202,14 @@ export const buildPeriodFile = (
   }
 }
 
+const readPendingForSite = async (deps: DailyDeps): Promise<PendingFile | null> => {
+  if (!deps.config.slack) return null
+  return readPendingFile(deps.home).catch((error: unknown) => {
+    deps.log(`[daily] slack: no pude leer pendientes.json (${messageOf(error)})`)
+    return null
+  })
+}
+
 export const publishSite = async (deps: DailyDeps, now: Date, landing?: Landing): Promise<string> => {
   const [days, windows, weeks] = await Promise.all([readRecentDayFiles(deps.home), readRecentWindowFiles(deps.home), readRecentWeekSnapshots(deps.home)])
   return writeSite({
@@ -193,6 +218,7 @@ export const publishSite = async (deps: DailyDeps, now: Date, landing?: Landing)
     days,
     windows,
     weeks,
+    pending: await readPendingForSite(deps),
     landing,
     schedule: deps.config.schedule,
     repoDir: deps.repoDir,

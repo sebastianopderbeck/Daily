@@ -1,4 +1,5 @@
-import type { PullRequest } from './types'
+import type { InboxGroupId } from './pendingInbox'
+import type { PullRequest, RequestKind } from './types'
 
 export type StatusVariant = 'review' | 'merged' | 'progress' | 'done' | 'neutral' | 'missing'
 
@@ -20,6 +21,14 @@ export const mondayVariant = (status: string): StatusVariant => {
   const normalized = status.toLowerCase()
   return MONDAY_VARIANTS.find(([fragment]) => normalized.includes(fragment))?.[1] ?? 'neutral'
 }
+
+const REQUEST_KIND_VARIANTS: Record<RequestKind, StatusVariant> = { bug: 'missing', cambio: 'progress' }
+
+export const requestKindVariant = (kind: RequestKind): StatusVariant => REQUEST_KIND_VARIANTS[kind]
+
+const INBOX_GROUP_VARIANTS: Record<InboxGroupId, StatusVariant> = { 'sin-empezar': 'missing', 'en-curso': 'progress', hecho: 'done', descartado: 'neutral' }
+
+export const inboxGroupVariant = (id: InboxGroupId): StatusVariant => INBOX_GROUP_VARIANTS[id]
 
 export const prStateLabel = (pr: PullRequest): string => {
   if (pr.isDraft) return 'borrador'

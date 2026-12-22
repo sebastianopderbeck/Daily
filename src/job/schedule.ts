@@ -4,7 +4,7 @@ import type { Runner } from '../collectors/run'
 import { configPath, loadConfig, type DailyConfig } from '../collectors/config'
 import { parseScheduleArgs } from '../domain/schedule'
 import { buildPage, reloadAgent, type AgentScheduler } from './launchAgent'
-import { readRecentDayFiles, readRecentWeekSnapshots, readRecentWindowFiles, siteDir, writeSite } from './site'
+import { readPendingFile, readRecentDayFiles, readRecentWeekSnapshots, readRecentWindowFiles, siteDir, writeSite } from './site'
 
 export interface ScheduleDeps {
   run: Runner
@@ -28,12 +28,13 @@ const saveSchedule = async (home: string, schedule: DailySchedule): Promise<void
   await writeFile(configPath(home), `${JSON.stringify({ ...raw, schedule }, null, 2)}\n`)
 }
 
-const refreshSite = async ({ run, home, repoDir, distDir, now }: ScheduleDeps, { binaries, schedule }: DailyConfig): Promise<boolean> => {
+const refreshSite = async ({ run, home, repoDir, distDir, now }: ScheduleDeps, { binaries, schedule, slack }: DailyConfig): Promise<boolean> => {
   const site = await stat(siteDir(home)).catch(() => null)
   if (!site) return false
   await buildPage(run, binaries.bun, repoDir)
   const [days, windows, weeks] = await Promise.all([readRecentDayFiles(home), readRecentWindowFiles(home), readRecentWeekSnapshots(home)])
-  await writeSite({ home, distDir, days, windows, weeks, schedule, repoDir, generatedAt: now().toISOString() })
+  const pending = slack ? await readPendingFile(home).catch(() => null) : null
+  await writeSite({ home, distDir, days, windows, weeks, pending, schedule, repoDir, generatedAt: now().toISOString() })
   return true
 }
 

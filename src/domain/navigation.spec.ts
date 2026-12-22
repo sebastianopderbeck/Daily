@@ -65,6 +65,11 @@ describe('parseHash', () => {
     expect(parseHash('#/ventana/2026-12-14/tema/a--b')).toEqual({ period: 'ventana', day: '2026-12-14', view: 'tema', topicId: 'a--b' })
   })
 
+  it('reads the pending route', () => {
+    expect(parseHash('#/pendientes/2026-12-10')).toEqual({ period: 'pendientes', day: '2026-12-10', view: 'resumen' })
+    expect(parseHash('#/pendientes/2026-12-10/daily')).toBeNull()
+  })
+
   it('ignores anything else', () => {
     expect(parseHash('#/ventana')).toBeNull()
     expect(parseHash('')).toBeNull()
@@ -79,6 +84,7 @@ describe('routeToHash', () => {
     expect(routeToHash({ period: 'dia', day: '2026-12-10', view: 'resumen' })).toBe('#/2026-12-10')
     expect(routeToHash({ period: 'ventana', day: '2026-12-14', view: 'daily' })).toBe('#/ventana/2026-12-14/daily')
     expect(routeToHash({ period: 'ventana', day: '2026-12-14', view: 'resumen' })).toBe('#/ventana/2026-12-14')
+    expect(routeToHash({ period: 'pendientes', day: '2026-12-10', view: 'resumen' })).toBe('#/pendientes/2026-12-10')
   })
 })
 
@@ -126,6 +132,23 @@ describe('windows and days', () => {
     })
   })
 
+  it('keeps the day when switching to and from pending', () => {
+    expect(switchRoute({ period: 'dia', day: '2026-12-10', view: 'resumen' }, 'pendientes', days, windows)).toEqual({
+      period: 'pendientes',
+      day: '2026-12-10',
+      view: 'resumen',
+    })
+    expect(switchRoute({ period: 'pendientes', day: '2026-12-10', view: 'resumen' }, 'dia', days, windows)).toEqual({
+      period: 'dia',
+      day: '2026-12-10',
+      view: 'resumen',
+    })
+  })
+
+  it('lands on pending at the landing day', () => {
+    expect(landingRoute('pendientes', '2026-12-14', days, windows)).toEqual({ period: 'pendientes', day: '2026-12-11', view: 'resumen' })
+  })
+
   it('reads a stored view', () => {
     expect(parsePeriod('ventana')).toBe('ventana')
     expect(parsePeriod('dia')).toBe('dia')
@@ -165,6 +188,12 @@ describe('navigationDirection', () => {
 
   it('changes view between a topic and the daily mode of the same day', () => {
     expect(navigationDirection(topic('2026-12-11'), daily('2026-12-11'))).toBe('cambio')
+  })
+
+  it('changes view between pending and a day', () => {
+    const pending: Route = { period: 'pendientes', day: '2026-12-11', view: 'resumen' }
+    expect(navigationDirection(pending, summary('2026-12-11'))).toBe('cambio')
+    expect(navigationDirection(summary('2026-12-11'), pending)).toBe('cambio')
   })
 
   it('moves forward between windows', () => {

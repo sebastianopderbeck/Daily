@@ -23,15 +23,30 @@ const passClicksThrough = (transition: ViewTransition): void => {
   transition.finished.then(stop, stop)
 }
 
-export const runViewTransition = (direction: NavigationDirection, update: () => void): void => {
+type TransitionType = NavigationDirection | 'reubica'
+
+export type FocusTarget = () => HTMLElement | null
+
+const focusTargetOrHeading = (focusTarget?: FocusTarget) => (): void => {
+  const target = focusTarget?.() ?? null
+  if (target) target.focus({ preventScroll: true })
+  else focusHeadingIfLost()
+}
+
+const runTypedTransition = (type: TransitionType, update: () => void, settleFocus: () => void): void => {
   endEntrance()
   const apply = (): void => {
     update()
-    focusHeadingIfLost()
+    settleFocus()
   }
   if (typeof document.startViewTransition !== 'function') {
     apply()
     return
   }
-  passClicksThrough(supportsTransitionTypes() ? document.startViewTransition({ update: apply, types: [direction] }) : document.startViewTransition(apply))
+  passClicksThrough(supportsTransitionTypes() ? document.startViewTransition({ update: apply, types: [type] }) : document.startViewTransition(apply))
 }
+
+export const runViewTransition = (direction: NavigationDirection, update: () => void): void => runTypedTransition(direction, update, focusHeadingIfLost)
+
+export const runRegroupTransition = (update: () => void, focusTarget?: FocusTarget): void =>
+  runTypedTransition('reubica', update, focusTargetOrHeading(focusTarget))

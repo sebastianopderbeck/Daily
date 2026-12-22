@@ -13,7 +13,7 @@ export interface RunOptions {
   timeoutMs?: number
 }
 
-const TIMED_OUT_CODE = 124
+export const TIMED_OUT_CODE = 124
 
 export type Runner = (cmd: string, args: string[], opts?: RunOptions) => Promise<RunResult>
 

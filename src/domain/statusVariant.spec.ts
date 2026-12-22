@@ -1,4 +1,4 @@
-import { mondayVariant, prStateLabel, prVariant } from './statusVariant'
+import { inboxGroupVariant, mondayVariant, prStateLabel, prVariant, requestKindVariant } from './statusVariant'
 import { pr } from './__fixtures__/builders'
 
 describe('prVariant', () => {
@@ -27,5 +27,21 @@ describe('prStateLabel', () => {
     expect(prStateLabel(pr({ reviewDecision: 'APPROVED' }))).toBe('aprobado')
     expect(prStateLabel(pr({ reviewDecision: 'CHANGES_REQUESTED' }))).toBe('con cambios')
     expect(prStateLabel(pr({ state: 'CLOSED' }))).toBe('cerrado')
+  })
+})
+
+describe('requestKindVariant', () => {
+  it('pinta los bugs como faltantes y los cambios como en curso', () => {
+    expect(requestKindVariant('bug')).toBe('missing')
+    expect(requestKindVariant('cambio')).toBe('progress')
+  })
+})
+
+describe('inboxGroupVariant', () => {
+  it('pinta cada grupo de la bandeja según su estado', () => {
+    expect(inboxGroupVariant('sin-empezar')).toBe('missing')
+    expect(inboxGroupVariant('en-curso')).toBe('progress')
+    expect(inboxGroupVariant('hecho')).toBe('done')
+    expect(inboxGroupVariant('descartado')).toBe('neutral')
   })
 })

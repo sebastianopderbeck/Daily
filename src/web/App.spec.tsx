@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
 import { endEntrance, startEntrance } from './motion/entrance'
-import { dailyPayload, friday, fridayWindow, installDaily, mondayWindow, removeDaily, thursday, wednesday } from './__fixtures__/daily'
+import { dailyPayload, friday, fridayWindow, installDaily, mondayWindow, removeDaily, samplePending, thursday, wednesday } from './__fixtures__/daily'
 
 const fakeViewTransitions = () => {
   const start = vi.fn((options?: ViewTransitionUpdateCallback | StartViewTransitionOptions): ViewTransition => {
@@ -261,5 +261,69 @@ describe('App', () => {
     window.history.back()
     expect(await screen.findByRole('heading', { level: 1, name: 'Qué hiciste el viernes 11' })).toBeInTheDocument()
     expect(window.scrollTo).toHaveBeenLastCalledWith(0, 640)
+  })
+
+  describe('pending badge', () => {
+    it('shows the not-started count on the Pendientes option', () => {
+      installDaily(dailyPayload(undefined, undefined, [], { pendientes: samplePending }))
+      render(<App />)
+      const option = screen.getByRole('button', { name: /Pendientes/ })
+      expect(option).toHaveAccessibleName('Pendientes 2 sin empezar')
+      expect(within(option).getByText('2')).toHaveAttribute('aria-hidden', 'true')
+    })
+
+    it('has no Pendientes option without pending data', () => {
+      installDaily()
+      render(<App />)
+      expect(screen.queryByRole('button', { name: /Pendientes/ })).not.toBeInTheDocument()
+    })
+
+    it('discounts the requests the user closed', () => {
+      localStorage.setItem('daily:pendientes:respuestas', JSON.stringify({ [`${samplePending.requests[0]?.permalink}|cierre`]: 'hecho' }))
+      installDaily(dailyPayload(undefined, undefined, [], { pendientes: samplePending }))
+      render(<App />)
+      expect(screen.getByRole('button', { name: /Pendientes/ })).toHaveAccessibleName('Pendientes 1 sin empezar')
+    })
+
+    it('opens the Pendientes tab from the hash', () => {
+      installDaily(dailyPayload(undefined, undefined, [], { pendientes: samplePending }))
+      window.location.hash = '#/pendientes/2026-12-10'
+      render(<App />)
+      expect(screen.getByRole('heading', { level: 1, name: 'Qué surgió y falta armar' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Pendientes/ })).toHaveAttribute('aria-pressed', 'true')
+    })
+
+    it('explains how to turn the tab on when the page has no pending data', () => {
+      installDaily()
+      window.location.hash = '#/pendientes/2026-12-10'
+      render(<App />)
+      expect(screen.getByText('Pendientes de Slack está apagado: sumá "slack" a ~/.daily/config.json')).toBeInTheDocument()
+    })
+
+    it('goes back to the day view from the turned off tab', async () => {
+      installDaily()
+      window.location.hash = '#/pendientes/2026-12-10'
+      render(<App />)
+      await userEvent.click(screen.getByRole('button', { name: 'Ver por día' }))
+      expect(await screen.findByRole('heading', { level: 1, name: 'Qué hiciste el jueves 10' })).toBeInTheDocument()
+    })
+
+    it('renders pending data with the wrong shape without crashing', () => {
+      const [first] = samplePending.requests
+      const pendientes = { ...samplePending, requests: [{ permalink: 'x' }, { ...first, links: [{ id: 'roto', certainty: 'seguro' }] }] }
+      installDaily(dailyPayload(undefined, undefined, [], { pendientes }))
+      window.location.hash = '#/pendientes/2026-12-11'
+      render(<App />)
+      expect(screen.getByRole('heading', { level: 1, name: 'Qué surgió y falta armar' })).toBeInTheDocument()
+      expect(within(screen.getByRole('list', { name: 'Sin empezar · 1' })).getByRole('listitem', { name: 'Pedido 1' })).toBeInTheDocument()
+    })
+
+    it('goes to the pending route without changing the stored view', async () => {
+      installDaily(dailyPayload(undefined, undefined, [], { pendientes: samplePending }))
+      render(<App />)
+      await userEvent.click(screen.getByRole('button', { name: /Pendientes/ }))
+      expect(window.location.hash).toBe('#/pendientes/2026-12-11')
+      expect(localStorage.getItem('daily:vista')).toBeNull()
+    })
   })
 })

@@ -68,6 +68,7 @@ Nada de lo tuyo vive en el repo: config, datos, página generada y logs quedan e
    | `monday.inProgressLabel` | El estado que significa "lo estoy haciendo"; esos items salen en "Hoy". |
    | `schedule` | Opcional. La hora de tu daily por día, de `lun` a `vie`, en formato `HH:MM` (hora de Argentina); `null` si ese día no hay daily. Sin este campo, de lunes a viernes a las 11:00. Si lo cambiás a mano, corré `bun run install-agent` para reprogramar el agente (o usá `bun run daily schedule`, que lo hace solo). |
    | `weekClose` | Opcional. La hora del cierre del viernes, en formato `"HH:MM"` (hora de Argentina), o `null` para no tener agente de la semana. Sin este campo, `"18:00"`. Después de cambiarlo, corré `bun run install-agent`. |
+   | `slack.channels` | Opcional. Los canales de Slack (sin `#`, aunque lo escribas se saca) que se leen además de tus DMs, menciones e hilos. Sin `slack`, no se lee Slack y no aparece la tab Pendientes. Si el valor es inválido, la corrida falla con `config.json: falta o es inválido "slack.channels"`. |
 
    Para ver los IDs de las columnas, en el tablero abrí el menú de la columna → Settings → "Customize column"; el ID aparece al pie. También podés usar el [API playground](https://monday.com/developers/v2/try-it-yourself) con `query { boards(ids: <id>) { columns { id title type } } }`.
 
@@ -96,6 +97,22 @@ bun run daily schedule                    # muestra el horario actual
 El comando guarda el horario en `~/.daily/config.json`, reprograma el agente y actualiza la página. Los días van de `lun` a `vie`; `no` quiere decir que ese día no hay daily.
 
 También lo podés armar desde la página: la card "Horario de la daily", al pie del resumen, te deja elegir la hora de cada día y te da el comando listo para copiar y pegar en la terminal.
+
+## Pendientes de Slack
+
+Una tab **Pendientes** (`#/pendientes/<día>`) junta los pedidos que te hicieron en Slack y todavía no resolviste. Es opcional: aparece solo si ponés `slack` en la config:
+
+```json
+"slack": { "channels": ["soporte"] }
+```
+
+Antes, conectá Slack en claude.ai → Configuración → Conectores. Si el conector no está autorizado, la tab muestra un aviso que apunta ahí, y cualquier falla de Slack nunca impide que la página se abra.
+
+- **Qué lee**: tus DMs, las menciones, los hilos donde participás y los canales de `slack.channels`. La corrida de la daily lo lee en paralelo al empezar, con `claude -p` y el conector de Slack, solo con herramientas de lectura (las de escritura están prohibidas; no se envía ni cambia nada en Slack) y con un tope de 3 minutos. Después un segundo `claude -p`, sin herramientas, cruza los pedidos con tus sesiones de Claude, tus commits y PRs y tus items de Monday.
+- **Cuándo está resuelto**: cuando hay un PR mergeado vinculado al pedido, o cuando lo marcás con "Ya está". "No va" lo descarta. Los cruces dudosos van a "Para confirmar". Tus respuestas viven en el localStorage del navegador (`daily:pendientes:respuestas`), así que no se sincronizan entre navegadores.
+- **Dónde queda**: el texto de Slack se guarda en `~/.daily/data/pendientes.json` y se muestra en la página. Los pedidos resueltos quedan 7 días; los que no se resolvieron salen a los 30.
+- **Qué no lee**: `semana` y `--day` nunca leen Slack; publican lo que ya está guardado.
+- **Costo**: del orden de USD 1 o 2 por corrida de la daily.
 
 ## Uso a mano
 

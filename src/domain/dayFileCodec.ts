@@ -1,7 +1,22 @@
 import type { DayFile, DayStrip, Timeline, TimelineBar, TimelineLane } from './types'
 import { dayRange } from './days'
 
-const DATE_KEYS = new Set(['start', 'end', 'at', 'createdAt', 'mergedAt', 'first', 'last', 'dailyAt', 'takenAt'])
+const DATE_KEYS = new Set([
+  'start',
+  'end',
+  'at',
+  'createdAt',
+  'mergedAt',
+  'first',
+  'last',
+  'dailyAt',
+  'takenAt',
+  'readFrom',
+  'readUntil',
+  'firstSeen',
+  'doneAt',
+  'lastCommitAt',
+])
 const LEGACY_DAILY_MINUTES = 660
 
 type StoredBar = Omit<TimelineBar, 'time'> & Partial<Pick<TimelineBar, 'time'>>

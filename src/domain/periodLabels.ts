@@ -10,11 +10,15 @@ export interface PeriodOption {
   label: string
 }
 
-export const PERIOD_OPTIONS: PeriodOption[] = [
+const BASE_PERIOD_OPTIONS: PeriodOption[] = [
   { kind: 'dia', label: 'Día' },
   { kind: 'ventana', label: 'Daily a daily' },
   { kind: 'semana', label: 'Semana' },
 ]
+
+const PENDING_OPTION: PeriodOption = { kind: 'pendientes', label: 'Pendientes' }
+
+export const periodOptions = (withPending: boolean): PeriodOption[] => (withPending ? [...BASE_PERIOD_OPTIONS, PENDING_OPTION] : BASE_PERIOD_OPTIONS)
 
 const NO_WORK_IN_WINDOW = 'No hubo sesiones de trabajo desde la daily anterior'
 

@@ -1,7 +1,8 @@
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { DailySchedule, DayFile, DayKey, Landing, MondaySnapshot, WeekSnapshots } from '../domain/types'
+import type { DailySchedule, DayFile, DayKey, Landing, MondaySnapshot, PendingFile, WeekSnapshots } from '../domain/types'
 import { decodeDayFile, encodeDayFile, reviveDates, toStoredFile, type StoredDayFile } from '../domain/dayFileCodec'
+import { decodePendingFile, encodePendingFile } from '../domain/pendingFileCodec'
 import { dayKeyOf } from '../domain/days'
 import { weekStartOf } from '../domain/weeks'
 import { nextWeekSnapshots } from '../domain/weekSnapshots'
@@ -14,6 +15,8 @@ export const dataDir = (home: string): string => join(home, 'data')
 export const windowsDir = (home: string): string => join(dataDir(home), 'ventanas')
 
 export const weeksDir = (home: string): string => join(dataDir(home), 'semanas')
+
+export const pendingPath = (home: string): string => join(dataDir(home), 'pendientes.json')
 
 export const siteDir = (home: string): string => join(home, 'site')
 
@@ -64,6 +67,19 @@ export const readRecentWeekSnapshots = async (home: string): Promise<WeekSnapsho
   return weeks.filter((week): week is WeekSnapshots => week !== null)
 }
 
+export const readPendingFile = async (home: string): Promise<PendingFile | null> => {
+  const json = await readFile(pendingPath(home), 'utf8').catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return null
+    throw error
+  })
+  return json === null ? null : decodePendingFile(json)
+}
+
+export const writePendingFile = async (home: string, file: PendingFile): Promise<void> => {
+  await mkdir(dataDir(home), { recursive: true })
+  await writeFile(pendingPath(home), encodePendingFile(file))
+}
+
 export const recordMondaySnapshot = async (home: string, snapshot: MondaySnapshot): Promise<void> => {
   const dir = weeksDir(home)
   const path = join(dir, `${weekStartOf(dayKeyOf(snapshot.takenAt))}.json`)
@@ -80,6 +96,7 @@ export const writeSite = async ({
   days,
   windows,
   weeks,
+  pending,
   landing,
   schedule,
   repoDir,
@@ -90,6 +107,7 @@ export const writeSite = async ({
   days: DayFile[]
   windows: DayFile[]
   weeks: WeekSnapshots[]
+  pending?: PendingFile | null
   landing?: Landing
   schedule: DailySchedule
   repoDir: string
@@ -107,6 +125,7 @@ export const writeSite = async ({
     days: byDay(days),
     windows: byDay(windows),
     weeks: Object.fromEntries(weeks.map((week) => [week.week, week])),
+    ...(pending ? { pendientes: pending } : {}),
     ...(landing ? { landing } : {}),
   }
   await writeFile(join(site, 'data.js'), `window.__DAILY__ = ${JSON.stringify(payload)}\n`)

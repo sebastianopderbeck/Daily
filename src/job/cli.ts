@@ -8,6 +8,8 @@ import { fetchPullRequests } from '../collectors/github'
 import { fetchMondayItems, fetchMondayItemsByIds, readMondayToken, readMondayTokenFile } from '../collectors/monday'
 import { currentPlatform } from '../collectors/platform'
 import { writeScript } from '../collectors/claudeScript'
+import { readSlackRequests } from '../collectors/slackRequests'
+import { crossRequests } from '../collectors/requestCross'
 import { parseCliArgs, type CliArgs } from './args'
 import { runDaily, type DailyDeps } from './runDaily'
 import { runWeekClose, skipsLateWeekClose } from './runWeekClose'
@@ -46,6 +48,8 @@ const jobDeps = (home: string, config: DailyConfig): DailyDeps => {
     fetchMonday: async () => fetchMondayItems({ token: await readToken(), boards: config.monday.boards }),
     fetchLinkedStories: async (ids) => fetchMondayItemsByIds({ token: await readToken(), boards: config.monday.boards, ids }),
     writeScript,
+    readSlackRequests,
+    crossRequests,
     open: (url) => openPage(run, platform, url),
     log: (line) => console.log(line),
   }

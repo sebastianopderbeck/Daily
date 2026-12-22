@@ -1,12 +1,16 @@
-import { cpSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { cpSync, mkdirSync, readFileSync, statSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
-import type { DayFile, DayKey, WeekSnapshots } from '../domain/types'
+import type { DayFile, DayKey, SlackRequest, WeekSnapshots } from '../domain/types'
 import { dayRange } from '../domain/days'
 import { DEFAULT_SCHEDULE } from '../domain/schedule'
-import { at, mondayItem, pr, sampleWindowFile, session } from '../domain/__fixtures__/builders'
+import { at, mondayItem, pendingRequest, pr, prTarget, sampleDayFile, sampleWindowFile, session, slackRequest, topicOn } from '../domain/__fixtures__/builders'
 import { OTHER_PROJECTS_LANE } from '../domain/timeline'
 import { runDaily, type DailyDeps } from './runDaily'
-import { writeWindowFile } from './site'
+import { SlackNotConnectedError, readSlackRequests } from '../collectors/slackRequests'
+import { encodePendingFile } from '../domain/pendingFileCodec'
+import { linkIdOf } from '../domain/requestLinks'
+import { PENDING_BUDGET_MS, SLACK_TIMEOUT_MS } from '../domain/thresholds'
+import { pendingPath, writeDayFile, writeWindowFile } from './site'
 import { jobSetup as setup, personalSession, sliceOn, workSession } from './__fixtures__/jobSetup'
 
 const storedWindow = (day: DayKey, overrides: Partial<DayFile> = {}): DayFile =>
@@ -343,6 +347,241 @@ describe('runDaily', () => {
       const dataJs = readFileSync(join(home, 'site', 'data.js'), 'utf8')
       expect(dataJs).toContain('"weeks":{"2026-12-14":')
       expect(dataJs).not.toContain('"landing"')
+    })
+  })
+
+  describe('pendientes', () => {
+    const slack = { channels: ['soporte-web'] }
+    const NOW = '2026-12-14T13:55:00Z'
+
+    it('stores the requests read from Slack with the range asked and a clean last run', async () => {
+      const ranges: unknown[] = []
+      const { deps, readPending } = setup({
+        slack,
+        overrides: {
+          readSlackRequests: async ({ range }) => {
+            ranges.push(range)
+            return [slackRequest({ at: at('12:00', '2026-12-11') })]
+          },
+        },
+      })
+      await runDaily(deps, {})
+      const file = readPending()
+      expect(file.requests.map((request) => request.permalink)).toEqual([slackRequest().permalink])
+      expect([file.readFrom, file.readUntil]).toEqual([(ranges[0] as { start: Date }).start, new Date(NOW)])
+      expect(file.lastRun).toEqual({ at: new Date(NOW), slackError: null, crossError: null })
+    })
+
+    it('drops the incoming requests from before the read range', async () => {
+      const old = slackRequest({ permalink: 'https://acme.slack.com/archives/C1/p7', at: at('10:00', '2026-12-12') })
+      const fresh = slackRequest({ permalink: 'https://acme.slack.com/archives/C1/p8', at: at('10:00', '2026-12-13') })
+      const { deps, home, readPending } = setup({ slack, overrides: { readSlackRequests: async () => [old, fresh] } })
+      mkdirSync(join(home, 'data'), { recursive: true })
+      writeFileSync(pendingPath(home), encodePendingFile({ readFrom: null, readUntil: at('09:00', '2026-12-13'), lastRun: null, requests: [] }))
+      await runDaily(deps, {})
+      expect(readPending().requests.map((request) => request.permalink)).toEqual([fresh.permalink])
+    })
+
+    it('still produces the page when updating the pendientes throws', async () => {
+      const lines: string[] = []
+      const broken = { permalink: 'https://acme.slack.com/archives/C1/p1' } as unknown as SlackRequest
+      const { deps, home } = setup({ slack, overrides: { readSlackRequests: async () => [broken], log: (line) => lines.push(line) } })
+      expect((await runDaily(deps, {})).opened).toMatch(/index\.html$/)
+      expect(existsSync(join(home, 'data', '2026-12-11.json'))).toBe(true)
+      expect(existsSync(join(home, 'site', 'data.js'))).toBe(true)
+      expect(lines.some((line) => line.startsWith('[daily] slack: no pude actualizar pendientes ('))).toBe(true)
+    })
+
+    it('publishes the pendientes in data.js', async () => {
+      const { deps, home } = setup({ slack })
+      await runDaily(deps, {})
+      expect(readFileSync(join(home, 'site', 'data.js'), 'utf8')).toContain('"pendientes"')
+    })
+
+    it('reads Slack before asking GitHub', async () => {
+      const calls: string[] = []
+      const { deps } = setup({
+        slack,
+        overrides: {
+          readSlackRequests: async () => {
+            calls.push('slack')
+            return []
+          },
+          fetchPullRequests: async () => {
+            calls.push('github')
+            return { open: [], mergedToday: [] }
+          },
+        },
+      })
+      await runDaily(deps, {})
+      expect(calls[0]).toBe('slack')
+      expect(calls).toContain('github')
+    })
+
+    it('opens the page when Slack is not connected, keeping the previous requests and readUntil', async () => {
+      const { deps, home, readPending } = setup({
+        slack,
+        overrides: { readSlackRequests: async () => Promise.reject(new SlackNotConnectedError()) },
+      })
+      const readUntil = at('09:00', '2026-12-12')
+      mkdirSync(join(home, 'data'), { recursive: true })
+      writeFileSync(pendingPath(home), encodePendingFile({ readFrom: at('09:00', '2026-12-11'), readUntil, lastRun: null, requests: [pendingRequest()] }))
+      expect((await runDaily(deps, {})).opened).toMatch(/index\.html$/)
+      const file = readPending()
+      expect(file.lastRun?.slackError?.kind).toBe('sin-conector')
+      expect(file.readUntil).toEqual(readUntil)
+      expect(file.requests).toHaveLength(1)
+    })
+
+    it('records a failure when the Slack read fails for another reason', async () => {
+      const { deps, readPending } = setup({
+        slack,
+        overrides: { readSlackRequests: async () => Promise.reject(new Error('tiempo agotado')) },
+      })
+      expect((await runDaily(deps, {})).opened).toMatch(/index\.html$/)
+      expect(readPending().lastRun?.slackError).toEqual({ kind: 'falla', message: 'tiempo agotado' })
+      expect(readPending().readUntil).toBeNull()
+    })
+
+    it('records a failure and keeps readUntil when Slack failed in part of the read', async () => {
+      const stdout = JSON.stringify({ is_error: false, structured_output: { conector: 'error', pedidos: [] } })
+      const readUntil = at('09:00', '2026-12-12')
+      const { deps, home, readPending } = setup({ slack, overrides: { readSlackRequests, run: async () => ({ code: 0, stdout, stderr: '' }) } })
+      mkdirSync(join(home, 'data'), { recursive: true })
+      writeFileSync(pendingPath(home), encodePendingFile({ readFrom: null, readUntil, lastRun: null, requests: [] }))
+      await runDaily(deps, {})
+      expect(readPending().lastRun?.slackError).toEqual({ kind: 'falla', message: 'Slack falló en parte de la lectura' })
+      expect(readPending().readUntil).toEqual(readUntil)
+    })
+
+    it('records a Slack timeout in minutes and without the binary path', async () => {
+      const run = async () => ({ code: 124, stdout: '', stderr: `/opt/bin/claude no terminó en ${SLACK_TIMEOUT_MS} ms` })
+      const { deps, readPending } = setup({ slack, overrides: { readSlackRequests, run } })
+      await runDaily({ ...deps, config: { ...deps.config, binaries: { ...deps.config.binaries, claude: '/opt/bin/claude' } } }, {})
+      expect(readPending().lastRun?.slackError).toEqual({ kind: 'falla', message: 'Slack tardó más de 3 minutos' })
+    })
+
+    it('crosses only the requests that are not done and keeps the proposals as links', async () => {
+      const done = pendingRequest({
+        permalink: 'https://acme.slack.com/archives/C1/p9',
+        doneAt: at('10:00', '2026-12-13'),
+        links: [{ id: 'x', certainty: 'seguro', question: null, target: prTarget({ state: 'MERGED', mergedAt: at('12:00', '2026-12-13') }) }],
+      })
+      const crossRequests = vi.fn(async (_args: unknown) => ({
+        vinculos: [{ permalink: slackRequest().permalink, id: 'pr:acme/web-app#2214', certeza: 'seguro' as const, pregunta: null }],
+      }))
+      const { deps, home, readPending } = setup({
+        slack,
+        overrides: { readSlackRequests: async () => [slackRequest({ at: at('10:00', '2026-12-13') })], crossRequests },
+      })
+      mkdirSync(join(home, 'data'), { recursive: true })
+      writeFileSync(pendingPath(home), encodePendingFile({ readFrom: null, readUntil: null, lastRun: null, requests: [done] }))
+      await runDaily(deps, {})
+      const [{ input }] = crossRequests.mock.calls[0] as unknown as [{ input: { pedidos: { permalink: string }[] } }]
+      expect(input.pedidos.map((pedido) => pedido.permalink)).toEqual([slackRequest().permalink])
+      const stored = readPending().requests.find((request) => request.permalink === slackRequest().permalink)
+      expect(stored?.links.map((link) => link.id)).toEqual(['pr:acme/web-app#2214'])
+    })
+
+    it('keeps the previous links and records crossError when the cross-check fails', async () => {
+      const link = { id: linkIdOf(prTarget()), certainty: 'dudoso' as const, question: null, target: prTarget() }
+      const { deps, home, readPending } = setup({
+        slack,
+        overrides: { crossRequests: async () => Promise.reject(new Error('claude falló')) },
+      })
+      mkdirSync(join(home, 'data'), { recursive: true })
+      writeFileSync(
+        pendingPath(home),
+        encodePendingFile({ readFrom: null, readUntil: null, lastRun: null, requests: [pendingRequest({ at: at('10:00', '2026-12-13'), links: [link] })] }),
+      )
+      await runDaily(deps, {})
+      const file = readPending()
+      expect(file.lastRun?.crossError).toBe('claude falló')
+      expect(file.requests[0]?.links.map((item) => item.id)).toEqual([link.id])
+    })
+
+    it('gives the cross-check only what is left of the pending budget', async () => {
+      const crossRequests = vi.fn(async (_args: { timeoutMs: number }) => ({ vinculos: [] }))
+      const start = new Date(NOW)
+      const now = vi.fn(() => new Date(start.getTime() + 3 * 60_000)).mockReturnValueOnce(start)
+      const { deps, home } = setup({ slack, overrides: { now, crossRequests } })
+      mkdirSync(join(home, 'data'), { recursive: true })
+      writeFileSync(
+        pendingPath(home),
+        encodePendingFile({ readFrom: null, readUntil: null, lastRun: null, requests: [pendingRequest({ at: at('10:00', '2026-12-13') })] }),
+      )
+      await runDaily(deps, {})
+      expect(crossRequests.mock.calls[0]?.[0].timeoutMs).toBe(60_000)
+    })
+
+    it('skips the cross-check when the pending budget is used up and keeps the links', async () => {
+      const link = { id: linkIdOf(prTarget()), certainty: 'dudoso' as const, question: null, target: prTarget() }
+      const crossRequests = vi.fn(async () => ({ vinculos: [] }))
+      const start = new Date(NOW)
+      const now = vi.fn(() => new Date(start.getTime() + PENDING_BUDGET_MS - 10_000)).mockReturnValueOnce(start)
+      const { deps, home, readPending } = setup({ slack, overrides: { now, crossRequests } })
+      mkdirSync(join(home, 'data'), { recursive: true })
+      writeFileSync(
+        pendingPath(home),
+        encodePendingFile({ readFrom: null, readUntil: null, lastRun: null, requests: [pendingRequest({ at: at('10:00', '2026-12-13'), links: [link] })] }),
+      )
+      expect((await runDaily(deps, {})).opened).toMatch(/index\.html$/)
+      expect(crossRequests).not.toHaveBeenCalled()
+      expect(readPending().lastRun?.crossError).toBe('no quedó tiempo para cruzar')
+      expect(readPending().requests[0]?.links.map((item) => item.id)).toEqual([link.id])
+    })
+
+    it('adds stored days to the evidence when a new request predates the covered days', async () => {
+      const { deps, home, crossInputs } = setup({
+        slack,
+        overrides: { readSlackRequests: async () => [slackRequest({ at: at('10:00', '2026-12-09') })] },
+      })
+      mkdirSync(join(home, 'data'), { recursive: true })
+      writeFileSync(pendingPath(home), encodePendingFile({ readFrom: null, readUntil: at('09:00', '2026-12-09'), lastRun: null, requests: [] }))
+      await writeDayFile(home, sampleDayFile({ day: '2026-12-09', topics: [topicOn('2026-12-09', '10:00', '11:00')] }))
+      await runDaily(deps, {})
+      const ids = crossInputs.flatMap((input) => input.evidencia.map((item) => item.id))
+      expect(ids).toContain('tema:2026-12-09:acme-web-app--feat-x')
+    })
+
+    it('does not read Slack nor cross with --day, but still publishes an existing file', async () => {
+      const readSlackRequests = vi.fn(async () => [])
+      const crossRequests = vi.fn(async () => ({ vinculos: [] }))
+      const { deps, home } = setup({ slack, overrides: { readSlackRequests, crossRequests } })
+      mkdirSync(join(home, 'data'), { recursive: true })
+      writeFileSync(pendingPath(home), encodePendingFile({ readFrom: null, readUntil: null, lastRun: null, requests: [pendingRequest()] }))
+      await runDaily(deps, { day: '2026-12-11' })
+      expect(readSlackRequests).not.toHaveBeenCalled()
+      expect(crossRequests).not.toHaveBeenCalled()
+      expect(readFileSync(join(home, 'site', 'data.js'), 'utf8')).toContain('"pendientes"')
+    })
+
+    it('does nothing about Slack without the slack config', async () => {
+      const readSlackRequests = vi.fn(async () => [])
+      const { deps, home } = setup({ overrides: { readSlackRequests } })
+      await runDaily(deps, {})
+      expect(readSlackRequests).not.toHaveBeenCalled()
+      expect(readFileSync(join(home, 'site', 'data.js'), 'utf8')).not.toContain('"pendientes"')
+    })
+
+    it('survives a broken pendientes.json and rewrites it with the new requests', async () => {
+      const { deps, home, readPending } = setup({ slack, overrides: { readSlackRequests: async () => [slackRequest({ at: at('12:00', '2026-12-11') })] } })
+      mkdirSync(join(home, 'data'), { recursive: true })
+      writeFileSync(pendingPath(home), '{"requests": 3}')
+      await runDaily(deps, {})
+      expect(readPending().requests.map((request) => request.permalink)).toEqual([slackRequest().permalink])
+    })
+
+    it('still opens the page, without reading Slack nor overwriting, when pendientes.json cannot be read', async () => {
+      const readSlackRequests = vi.fn(async () => [slackRequest()])
+      const lines: string[] = []
+      const { deps, home } = setup({ slack, overrides: { readSlackRequests, log: (line) => lines.push(line) } })
+      mkdirSync(pendingPath(home), { recursive: true })
+      expect((await runDaily(deps, {})).opened).toMatch(/index\.html$/)
+      expect(readSlackRequests).not.toHaveBeenCalled()
+      expect(statSync(pendingPath(home)).isDirectory()).toBe(true)
+      expect(readFileSync(join(home, 'site', 'data.js'), 'utf8')).not.toContain('"pendientes"')
+      expect(lines.some((line) => line.includes('no pude leer pendientes.json'))).toBe(true)
     })
   })
 })

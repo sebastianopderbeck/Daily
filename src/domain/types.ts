@@ -149,7 +149,7 @@ export interface Timeline {
 
 export type PeriodKind = 'dia' | 'ventana'
 
-export type RoutePeriod = PeriodKind | 'semana'
+export type RoutePeriod = PeriodKind | 'semana' | 'pendientes'
 
 export interface DayStrip {
   day: DayKey
@@ -185,4 +185,69 @@ export interface WeekSnapshots {
   week: DayKey
   inicio: MondaySnapshot
   cierre: MondaySnapshot
+}
+
+export type RequestKind = 'bug' | 'cambio'
+
+export type Certainty = 'seguro' | 'dudoso'
+
+export type RequestPlace = { kind: 'canal'; channel: string } | { kind: 'hilo'; channel: string } | { kind: 'dm'; person: string }
+
+export interface SlackRequest {
+  permalink: string
+  place: RequestPlace
+  author: string
+  at: Date
+  quote: string | null
+  title: string
+  kind: RequestKind
+  forMe: Certainty
+}
+
+export type LinkTarget =
+  | { kind: 'tema'; day: DayKey; topicId: string; repo: string; branch: string | null; name: string; start: Date; end: Date }
+  | { kind: 'commit'; sha: string; repo: string; branch: string | null; headline: string; at: Date }
+  | {
+      kind: 'pr'
+      repo: string
+      number: number
+      title: string
+      url: string
+      state: PullRequestState
+      isDraft: boolean
+      createdAt: Date
+      mergedAt: Date | null
+      lastCommitAt: Date | null
+    }
+  | { kind: 'monday'; itemId: string; name: string; status: string; url: string }
+
+export interface RequestLink {
+  id: string
+  certainty: Certainty
+  question: string | null
+  target: LinkTarget
+}
+
+export interface PendingRequest extends SlackRequest {
+  firstSeen: Date
+  doneAt: Date | null
+  links: RequestLink[]
+}
+
+export interface SlackReadError {
+  kind: 'sin-conector' | 'falla'
+  message: string
+}
+
+export interface PendingRun {
+  at: Date
+  slackError: SlackReadError | null
+  crossError: string | null
+}
+
+export interface PendingFile {
+  readFrom: Date | null
+  readUntil: Date | null
+  lastRun: PendingRun | null
+  requests: PendingRequest[]
 }

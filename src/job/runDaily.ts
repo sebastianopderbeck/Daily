@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
-import type { DayKey, Topic } from '../domain/types'
+import type { DayKey, PendingFile, Topic } from '../domain/types'
 import { advanceCoverage, dayKeyOf, dayRange, daysToGenerate } from '../domain/days'
 import { isLateRun } from '../domain/schedule'
 import { dailyWindow, windowStatusOf, windowsToGenerate } from '../domain/dailyWindows'
@@ -9,7 +9,8 @@ import { ruleNecesito } from '../domain/ruleScript'
 import { buildScriptInput } from '../domain/scriptInput'
 import { MAX_PARALLEL_SCRIPTS } from '../domain/thresholds'
 import { mapWithLimit } from './concurrency'
-import { readRecentWindowFiles, writeDayFile, writeWindowFile } from './site'
+import { readPendingFile, readRecentWindowFiles, writeDayFile, writeWindowFile } from './site'
+import { readSlack, updatePending } from './runPending'
 import {
   buildPeriodFile,
   collectPeriod,
@@ -70,6 +71,15 @@ const scriptFor = async (
   }
 }
 
+const readPrevious = async (deps: DailyDeps): Promise<{ previous: PendingFile | null } | null> =>
+  readPendingFile(deps.home).then(
+    (previous) => ({ previous }),
+    (error: unknown) => {
+      deps.log(`[daily] slack: no pude leer pendientes.json (${messageOf(error)})`)
+      return null
+    },
+  )
+
 const windowsFor = async (deps: DailyDeps, now: Date, day: DayKey | undefined): Promise<DayKey[]> => {
   const { schedule } = deps.config
   if (day) return dailyWindow(schedule, day) ? [day] : []
@@ -97,15 +107,24 @@ export const runDaily = async (
   const windows = await windowsFor(deps, now, day)
   deps.log(`[daily] ${now.toISOString()}: genero ${days.join(', ')} · ventanas ${windows.join(', ') || 'ninguna'}`)
 
+  const pendingRead = deps.config.slack && !day ? await readPrevious(deps) : null
+  const previous = pendingRead?.previous ?? null
+  const slackRead = pendingRead ? readSlack(deps, previous, now) : null
   const monday = await fetchMondayResult(deps)
   const collected = await Promise.all(periodsFor(deps, days, windows).map((period) => collectPeriod(deps, period)))
   const linked = await fetchLinkedResult(deps, collected, monday)
   await recordSnapshot(deps, monday, linked, now)
   const topicsByDay = new Map(collected.filter((item) => item.kind === 'dia').map((item) => [item.key, item.topics]))
+  const pending = slackRead
+    ? slackRead
+        .then((read) => updatePending(deps, { previous, read, collected, monday, linked, now }))
+        .catch((error: unknown) => deps.log(`[daily] slack: no pude actualizar pendientes (${messageOf(error)})`))
+    : Promise.resolve()
   const written = await mapWithLimit(collected, MAX_PARALLEL_SCRIPTS, async (item) => ({
     item,
     written: await scriptFor(deps, item, topicsByDay, monday, now),
   }))
+  await pending
 
   const results: { day: DayKey; ok: boolean }[] = []
   for (const { item, written: script } of written) {

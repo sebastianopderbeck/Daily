@@ -25,8 +25,12 @@ export const useDailyNavigation = (daily: DailyData): DailyNavigation => {
   const landing = useMemo(() => landingRoute(initialPeriod, today, daily.days, daily.windows), [initialPeriod, today, daily])
   const [route, navigate] = useHashRoute(landing)
   const files = route.period === 'ventana' ? daily.windows : daily.days
-  const file = route.period === 'semana' ? null : (files[route.day] ?? files[landingRoute(route.period, today, daily.days, daily.windows).day] ?? null)
+  const file =
+    route.period === 'semana' || route.period === 'pendientes'
+      ? null
+      : (files[route.day] ?? files[landingRoute(route.period, today, daily.days, daily.windows).day] ?? null)
   const navigable = useMemo(() => {
+    if (route.period === 'pendientes') return []
     if (route.period === 'semana') return navigableWeeks(daily.days)
     return route.period === 'ventana' ? navigableWindows(daily.windows) : navigableDays(daily.days)
   }, [route.period, daily])
@@ -35,7 +39,7 @@ export const useDailyNavigation = (daily: DailyData): DailyNavigation => {
 
   const switchPeriod = useCallback(
     (period: RoutePeriod): void => {
-      if (period !== 'semana') setPreferred(period)
+      if (period === 'dia' || period === 'ventana') setPreferred(period)
       navigate(switchRoute(route, period, daily.days, daily.windows))
     },
     [setPreferred, navigate, route, daily],

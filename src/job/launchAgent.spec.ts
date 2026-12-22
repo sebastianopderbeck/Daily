@@ -89,6 +89,7 @@ const configWith = (schedule: DailyConfig['schedule'], weekClose: DailyConfig['w
   binaries: { bun: '/opt/bun/bin/bun', gh: '/opt/gh/bin/gh', git: '/opt/git/bin/git', claude: '/opt/claude/bin/claude' },
   schedule,
   weekClose,
+  slack: null,
 })
 
 describe('installAgent', () => {
