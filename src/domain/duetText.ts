@@ -19,15 +19,25 @@ const summariesOf = (value: unknown): Record<string, string> =>
     ),
   )
 
+const MARKDOWN_ESCAPE = /\\([!-/:-@[-`{-~])/g
+
+export const withoutMarkdownEscapes = (value: unknown): unknown => {
+  if (typeof value === 'string') return value.replace(MARKDOWN_ESCAPE, '$1')
+  if (Array.isArray(value)) return value.map(withoutMarkdownEscapes)
+  return isRecord(value) ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withoutMarkdownEscapes(item)])) : value
+}
+
 const slackOf = (value: unknown): DuetSlack | null => {
-  if (!isRecord(value)) return null
+  if (!isRecord(value) || !Array.isArray(value.pedidos)) return null
   const start = dateOf(value.desde)
   const end = dateOf(value.hasta)
   const read = parseSlackRead({ conector: 'ok', pedidos: value.pedidos })
-  return start && end && start <= end && read?.kind === 'ok' ? { range: { start, end }, requests: read.requests } : null
+  const isComplete = read?.kind === 'ok' && read.requests.length === value.pedidos.length
+  return start && end && start <= end && isComplete ? { range: { start, end }, requests: read.requests } : null
 }
 
-export const parseDuetText = (value: unknown, day: DayKey): DuetText | null => {
+export const parseDuetText = (raw: unknown, day: DayKey): DuetText | null => {
+  const value = withoutMarkdownEscapes(raw)
   if (!isRecord(value) || value.dia !== day) return null
   const generatedAt = dateOf(value.generado)
   const [ayer, hoy, necesito] = [linesOf(value.ayer), linesOf(value.hoy), linesOf(value.necesito)]

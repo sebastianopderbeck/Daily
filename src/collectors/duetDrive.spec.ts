@@ -1,5 +1,5 @@
 import { DRIVE_CHANGE_TOOLS, DRIVE_READ_TOOLS, DriveNotConnectedError, publishToDrive, readDuetText } from './duetDrive'
-import { DUET_READ_TIMEOUT_MS } from '../domain/thresholds'
+import { DUET_READ_TIMEOUT_MS, DUET_RETRY_WAIT_MS } from '../domain/thresholds'
 import type { RunOptions, Runner } from './run'
 
 const recordingRunner = (structured: unknown, code = 0): Runner & { calls: { args: string[]; opts?: RunOptions }[] } => {
@@ -51,6 +51,44 @@ describe('readDuetText', () => {
 
   it('returns null when there is no file', async () => {
     expect(await readDuetText({ run: recordingRunner({ estado: 'sin-archivo' }), ...readParams })).toBeNull()
+  })
+
+  describe('when Drive returns the new file empty', () => {
+    const clockwork = () => {
+      let time = 0
+      const waits: number[] = []
+      const wait = async (ms: number) => {
+        waits.push(ms)
+        time += ms
+      }
+      return { clock: () => time, wait, waits, spend: (ms: number) => (time += ms) }
+    }
+    const answering = (answers: unknown[], onCall: () => void = () => undefined) => {
+      const pending = [...answers]
+      const timeouts: (number | undefined)[] = []
+      const run: Runner = async (_cmd, _args, opts) => {
+        onCall()
+        timeouts.push(opts?.timeoutMs)
+        const structured = pending.length > 1 ? pending.shift() : pending[0]
+        return { code: 0, stdout: JSON.stringify({ structured_output: structured }), stderr: '' }
+      }
+      return { run, timeouts }
+    }
+
+    it('waits and reads it again', async () => {
+      const { clock, wait, waits } = clockwork()
+      const { run } = answering([{ estado: 'vacio' }, { estado: 'ok' }, { estado: 'ok', texto }])
+      expect((await readDuetText({ run, ...readParams, clock, wait }))?.script.ayer).toEqual(['Modales'])
+      expect(waits).toEqual([DUET_RETRY_WAIT_MS, DUET_RETRY_WAIT_MS])
+    })
+
+    it('gives up within its budget', async () => {
+      const { clock, wait, spend } = clockwork()
+      const { run, timeouts } = answering([{ estado: 'vacio' }], () => spend(20_000))
+      await expect(readDuetText({ run, ...readParams, clock, wait })).rejects.toThrow('Google Drive todavía devuelve el archivo vacío')
+      expect(timeouts).toHaveLength(3)
+      expect(clock()).toBeLessThanOrEqual(90_000)
+    })
   })
 
   it('fails with a text that is not of that day', async () => {

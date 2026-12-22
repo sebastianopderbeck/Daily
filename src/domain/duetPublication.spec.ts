@@ -9,24 +9,24 @@ const publicationAt = (time: string, day: string, scheduled = true, weekClose: s
   duetPublicationAt({ schedule: DEFAULT_SCHEDULE, weekClose, now: at(time, day), scheduled })
 
 describe('duetPublicationAt', () => {
-  it('publishes the window 25 minutes before the daily', () => {
-    expect(publicationAt('10:35', MONDAY)).toEqual({ kind: 'ventana', day: MONDAY })
-    expect(publicationAt('10:35', FRIDAY)).toEqual({ kind: 'ventana', day: FRIDAY })
+  it('publishes the window 30 minutes before the daily', () => {
+    expect(publicationAt('10:30', MONDAY)).toEqual({ kind: 'ventana', day: MONDAY })
+    expect(publicationAt('10:30', FRIDAY)).toEqual({ kind: 'ventana', day: FRIDAY })
   })
 
-  it('publishes the week 25 minutes before the Friday close', () => {
-    expect(publicationAt('17:35', FRIDAY)).toEqual({ kind: 'semana', week: MONDAY })
+  it('publishes the week 30 minutes before the Friday close', () => {
+    expect(publicationAt('17:30', FRIDAY)).toEqual({ kind: 'semana', week: MONDAY })
   })
 
   it('does nothing when the agent wakes up too late or on a day without a daily', () => {
     expect(publicationAt('10:49', MONDAY)).toEqual({ kind: 'ventana', day: MONDAY })
     expect(publicationAt('10:50', MONDAY)).toBeNull()
     expect(publicationAt('17:50', FRIDAY)).toBeNull()
-    expect(publicationAt('10:35', '2026-12-19')).toBeNull()
+    expect(publicationAt('10:30', '2026-12-19')).toBeNull()
   })
 
   it('without a week close it never publishes the week', () => {
-    expect(publicationAt('17:35', FRIDAY, true, null)).toBeNull()
+    expect(publicationAt('17:30', FRIDAY, true, null)).toBeNull()
   })
 
   it('by hand publishes at any time', () => {

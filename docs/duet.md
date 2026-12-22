@@ -8,13 +8,22 @@ Con una daily a las 12:00 y el cierre del viernes a las 18:00:
 
 | Cuándo | Quién | Qué hace |
 | --- | --- | --- |
-| 11:35 (25 minutos antes) | App | Publica `daily-sesiones-<día>.json` |
-| 11:45 (15 minutos antes) | Duet | Lee ese archivo, manda el texto y escribe `daily-texto-<día>.json` |
+| 11:30 (30 minutos antes) | App | Publica `daily-sesiones-<día>.json` |
+| 11:40 (20 minutos antes) | Duet | Lee ese archivo, manda el texto y escribe `daily-texto-<día>.json` |
 | 11:55 (5 minutos antes) | App | Usa el texto de Duet, o arma el suyo si no está |
-| Viernes 17:35 (25 minutos antes) | App | Publica `daily-semana-<lunes>.json` |
+| Viernes 17:30 (30 minutos antes) | App | Publica `daily-semana-<lunes>.json` |
 | Viernes 17:50 (10 minutos antes) | Duet | Lo suma al resumen de la semana |
 
 Si la máquina se despierta cuando faltan menos de 10 minutos para la daily o para el cierre, la app no publica, porque Duet ya no lo leería.
+
+## Cómo leerlos
+
+`read_file_content` del conector de Drive tiene dos particularidades con estos archivos:
+
+- **Recién creados pueden venir vacíos**, más o menos durante el primer minuto. La app vuelve a leer cada 15 segundos, hasta 90 segundos en total, y si sigue vacío arma su propio texto.
+- **El texto vuelve con escapes de Markdown** (`\[`, `\_`, `\#`), así que no es JSON válido tal cual. La app los saca con código.
+
+`download_file_content` devuelve el archivo exacto, en base64. Del lado de Duet conviene usar ese.
 
 ## `daily-sesiones-<día>.json` (lo escribe la app)
 
@@ -24,9 +33,9 @@ Si la máquina se despierta cuando faltan menos de 10 minutos para la daily o pa
 {
   "tipo": "ventana",
   "dia": "2026-12-14",
-  "generado": "2026-12-14T11:35:00-03:00",
+  "generado": "2026-12-14T11:30:00-03:00",
   "desde": "2026-12-11T12:00:00-03:00",
-  "hasta": "2026-12-14T11:35:00-03:00",
+  "hasta": "2026-12-14T11:30:00-03:00",
   "tiempoTotal": "1 h 30 m",
   "porRepo": [{ "repo": "acme/web-app", "tiempo": "1 h 30 m" }],
   "temas": [
@@ -80,7 +89,7 @@ Si la máquina se despierta cuando faltan menos de 10 minutos para la daily o pa
 - `dia`, `generado`, `ayer`, `hoy` y `necesito` son obligatorios, y al menos una sección tiene que tener algo.
 - El texto vale una hora desde `generado`.
 - `resumenPorTema` usa los `id` de `temas`.
-- `slack` va solo si Duet leyó todos los pedidos desde `slack.desde`. Si falta, o empieza más tarde, la app lee Slack por su cuenta.
+- `slack` va solo si Duet leyó todos los pedidos desde `slack.desde`. Si falta, empieza más tarde o trae algún pedido con un campo inválido, la app lee Slack por su cuenta.
 - `lugar` es `canal`, `hilo` o `dm`: para un `dm` va `persona`; para los otros, `canal`. `tipo` es `bug` o `cambio`. `paraMi` es `seguro` o `dudoso`. `frase` puede ir en `null` para no copiar texto de Slack a Drive.
 
 ## `daily-semana-<lunes>.json` (lo escribe la app)

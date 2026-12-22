@@ -42,7 +42,10 @@ export const readSlack = async (deps: DailyDeps, previous: PendingFile | null, n
 export const readSlackOrDuet = async (deps: DailyDeps, previous: PendingFile | null, text: DuetText | null, now: Date): Promise<SlackReadOutcome> => {
   const wanted = slackReadRange({ readUntil: previous?.readUntil ?? null, schedule: deps.config.schedule, now })
   const covering = coveringSlack(text, wanted)
-  if (!covering) return readSlack(deps, previous, now)
+  if (!covering) {
+    if (text) deps.log('[daily] slack: Duet no trajo todos los pedidos, los leo acá')
+    return readSlack(deps, previous, now)
+  }
   deps.log('[daily] slack: uso los pedidos que leyó Duet')
   return { kind: 'ok', range: { start: wanted.start, end: covering.range.end }, requests: covering.requests }
 }

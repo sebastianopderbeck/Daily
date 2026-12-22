@@ -1,4 +1,4 @@
-import { coveringSlack, isFreshText, parseDuetText } from './duetText'
+import { coveringSlack, isFreshText, parseDuetText, withoutMarkdownEscapes } from './duetText'
 import { at } from './__fixtures__/builders'
 
 const DAY = '2026-12-14'
@@ -21,12 +21,12 @@ const raw = {
   hoy: ['Sigo con Tiendas'],
   necesito: [],
   resumenPorTema: [{ id: 't1', resumen: 'Modales migrados' }, { id: 't2' }],
-  slack: { desde: '2026-12-11T11:00:00-03:00', hasta: '2026-12-14T10:46:00-03:00', pedidos: [pedido, { permalink: 'roto' }] },
+  slack: { desde: '2026-12-11T11:00:00-03:00', hasta: '2026-12-14T10:46:00-03:00', pedidos: [pedido] },
 }
 const wanted = { start: at('11:00', '2026-12-11'), end: at('10:55', DAY) }
 
 describe('parseDuetText', () => {
-  it('reads the text, the summaries and the valid requests', () => {
+  it('reads the text, the summaries and the requests', () => {
     const text = parseDuetText(raw, DAY)
     expect(text?.script).toEqual({ ayer: ['Migré los modales (#2214)'], hoy: ['Sigo con Tiendas'], necesito: [], source: 'duet' })
     expect(text?.generatedAt).toEqual(at('10:47', DAY))
@@ -39,6 +39,31 @@ describe('parseDuetText', () => {
     expect(parseDuetText(rest, DAY)).toMatchObject({ slack: null, topicSummaries: {} })
   })
 
+  it('drops the Slack part when a request is broken, so that none is lost', () => {
+    const text = parseDuetText({ ...raw, slack: { ...raw.slack, pedidos: [pedido, { permalink: 'roto' }] } }, DAY)
+    expect(text?.slack).toBeNull()
+    expect(text?.script.hoy).toEqual(['Sigo con Tiendas'])
+  })
+
+  it('cleans the Markdown escapes that Drive adds', () => {
+    const escaped = {
+      ...raw,
+      ayer: ['Migré los modales (\\#2214) de errores\\_por\\_ui \\[web\\]'],
+      resumenPorTema: [{ id: 'acme\\_web--feat-x', resumen: 'Listo\\!' }],
+      slack: {
+        ...raw.slack,
+        pedidos: [{ ...pedido, lugar: 'hilo', canal: 'ux\\_devs', permalink: 'https://acme.slack.com/archives/C1/p1?thread\\_ts=1.2&cid=C1' }],
+      },
+    }
+    const text = parseDuetText(escaped, DAY)
+    expect(text?.script.ayer).toEqual(['Migré los modales (#2214) de errores_por_ui [web]'])
+    expect(text?.topicSummaries).toEqual({ 'acme_web--feat-x': 'Listo!' })
+    expect(text?.slack?.requests[0]).toMatchObject({
+      place: { kind: 'hilo', channel: 'ux_devs' },
+      permalink: 'https://acme.slack.com/archives/C1/p1?thread_ts=1.2&cid=C1',
+    })
+  })
+
   it.each([
     ['another day', { ...raw, dia: '2026-12-11' }],
     ['no date', { ...raw, generado: 'recién' }],
@@ -47,6 +72,17 @@ describe('parseDuetText', () => {
     ['nothing', undefined],
   ])('rejects %s', (_name, value) => {
     expect(parseDuetText(value, DAY)).toBeNull()
+  })
+})
+
+describe('withoutMarkdownEscapes', () => {
+  it('leaves clean text and other values as they are', () => {
+    const clean = { a: ['errores_por_ui', 'C:\\dir', 3, null], b: true }
+    expect(withoutMarkdownEscapes(clean)).toEqual(clean)
+  })
+
+  it('keeps an escaped backslash as one', () => {
+    expect(withoutMarkdownEscapes('a\\\\b')).toBe('a\\b')
   })
 })
 

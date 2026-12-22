@@ -119,9 +119,9 @@ Antes, conectá Slack en claude.ai → Configuración → Conectores. Si el cone
 
 Si usás Claude Duet para que te arme el texto de la daily, la app y Duet se pueden repartir el trabajo. Es opcional: aparece solo si ponés `duet` en la config.
 
-- **De la app a Duet**: 25 minutos antes de cada daily, y 25 antes del cierre del viernes, un agente publica un resumen de tus sesiones de Claude Code: tiempo por tema y por repo, con los PRs de cada tema. Duet no puede ver tus sesiones, así que ese dato solo sale de acá.
+- **De la app a Duet**: 30 minutos antes de cada daily, y 30 antes del cierre del viernes, un agente publica un resumen de tus sesiones de Claude Code: tiempo por tema y por repo, con los PRs de cada tema. Duet no puede ver tus sesiones, así que ese dato solo sale de acá.
 - **De Duet a la app**: la corrida de la daily busca el texto que Duet ya escribió. Si está y es de la última hora, usa ese texto en "Daily a daily" y los pedidos de Slack que leyó Duet, y se ahorra esas dos llamadas a `claude -p`. El texto de "Día" lo sigue escribiendo la app.
-- **Si algo falla** (Drive no autorizado, sin archivo, texto viejo o con otro formato), la corrida sigue como siempre y la página se abre igual. El motivo queda en `~/.daily/logs/daily.log`.
+- **Si algo falla** (Drive no autorizado, sin archivo, archivo vacío, texto viejo o con otro formato), la corrida sigue como siempre y la página se abre igual. El motivo queda en `~/.daily/logs/daily.log`.
 
 Los datos pasan por archivos de texto en una carpeta de tu Google Drive, que la app lee y escribe con `claude -p` y el conector de Drive de claude.ai: no hace falta otro token ni otro servicio. El conector no puede reescribir un archivo, así que queda uno nuevo por día; los viejos los podés borrar cuando quieras.
 

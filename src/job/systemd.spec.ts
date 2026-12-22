@@ -78,14 +78,14 @@ describe('systemd agents', () => {
     )
   })
 
-  it('starts the Duet timer 25 minutes before each daily and the Friday close', async () => {
+  it('starts the Duet timer 30 minutes before each daily and the Friday close', async () => {
     const { home, agentsDir, unitPath, run } = setup()
     const config = { ...(await loadConfig(home)), duet: { folderId: 'carpeta' } }
     await installAgent(run, home, '/w/Daily', agentsDir, systemd)
     await reloadAgent(run, config, { home, repoDir: '/w/Daily', agentsDir, scheduler: systemd })
     const timer = readFileSync(unitPath(DUET_AGENT_LABEL, 'timer'), 'utf8')
-    expect(timer).toContain('OnCalendar=Mon *-*-* 10:35:00')
-    expect(timer).toContain('OnCalendar=Fri *-*-* 17:35:00')
+    expect(timer).toContain('OnCalendar=Mon *-*-* 10:30:00')
+    expect(timer).toContain('OnCalendar=Fri *-*-* 17:30:00')
   })
 
   it('reloads with the new schedule and drops the Friday timer when weekClose is null', async () => {
