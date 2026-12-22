@@ -1,13 +1,15 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { BranchSlice, DailySchedule, DayFile, DayKey, RepoRef, TimeRange } from '../../domain/types'
-import type { DailyConfig } from '../../collectors/config'
+import type { BranchSlice, DailySchedule, DayFile, DayKey, PendingFile, RepoRef, TimeRange } from '../../domain/types'
+import type { DailyConfig, SlackConfig } from '../../collectors/config'
 import type { SessionFile } from '../../collectors/sessions'
 import type { ScriptInput } from '../../domain/scriptInput'
 import { dayKeyOf } from '../../domain/days'
 import { DEFAULT_SCHEDULE } from '../../domain/schedule'
+import type { CrossInput } from '../../domain/crossEvidence'
 import { decodeDayFile } from '../../domain/dayFileCodec'
+import { decodePendingFile } from '../../domain/pendingFileCodec'
 import { at, mondayItem, pr, session } from '../../domain/__fixtures__/builders'
 import type { DailyDeps } from '../periods'
 
@@ -16,6 +18,7 @@ export interface JobSetupOptions {
   now?: string
   lastCovered?: DayKey | null
   schedule?: DailySchedule
+  slack?: SlackConfig | null
   overrides?: Partial<DailyDeps>
 }
 
@@ -23,10 +26,12 @@ export interface JobSetup {
   deps: DailyDeps
   home: string
   scriptInputs: ScriptInput[]
+  crossInputs: CrossInput[]
   opened: string[]
   readDay: (day: DayKey) => DayFile
   readWindow: (day: DayKey) => DayFile
   readState: () => { lastCovered: DayKey | null }
+  readPending: () => PendingFile
 }
 
 const config: DailyConfig = {
@@ -68,6 +73,7 @@ export const jobSetup = ({
   now = '2026-12-14T13:55:00Z',
   lastCovered = '2026-12-10',
   schedule = DEFAULT_SCHEDULE,
+  slack = null,
   overrides = {},
 }: JobSetupOptions = {}): JobSetup => {
   const home = mkdtempSync(join(tmpdir(), 'daily-home-'))
@@ -75,6 +81,7 @@ export const jobSetup = ({
   writeFileSync(join(distDir, 'index.html'), '<!doctype html>')
   if (lastCovered) writeFileSync(join(home, 'state.json'), JSON.stringify({ lastCovered }))
   const scriptInputs: ScriptInput[] = []
+  const crossInputs: CrossInput[] = []
   const opened: string[] = []
   const deps: DailyDeps = {
     home,
@@ -83,7 +90,7 @@ export const jobSetup = ({
     repoDir: '/w/Daily',
     now: () => new Date(now),
     run: async () => ({ code: 0, stdout: '', stderr: '' }),
-    config: { ...config, schedule },
+    config: { ...config, schedule, slack },
     readSessionDays: async (_dir: string, range: TimeRange) => sessionsByDay[dayKeyOf(range.start)] ?? [],
     resolveRepo: async (cwd) => REPOS[cwd ?? ''] ?? { owner: 'local', name: 'x', root: null, isWorktree: false },
     commitsOn: async () => [],
@@ -94,6 +101,11 @@ export const jobSetup = ({
       scriptInputs.push(input)
       return { script: { ayer: ['dicho por claude'], hoy: [], necesito: [], source: 'claude' }, topicSummaries: {} }
     },
+    readSlackRequests: async () => [],
+    crossRequests: async ({ input }) => {
+      crossInputs.push(input)
+      return { vinculos: [] }
+    },
     open: async (url) => {
       opened.push(url)
     },
@@ -103,5 +115,6 @@ export const jobSetup = ({
   const readDay = (day: DayKey) => decodeDayFile(readFileSync(join(home, 'data', `${day}.json`), 'utf8'))
   const readWindow = (day: DayKey) => decodeDayFile(readFileSync(join(home, 'data', 'ventanas', `${day}.json`), 'utf8'))
   const readState = () => JSON.parse(readFileSync(join(home, 'state.json'), 'utf8')) as { lastCovered: DayKey | null }
-  return { deps, home, scriptInputs, opened, readDay, readWindow, readState }
+  const readPending = () => decodePendingFile(readFileSync(join(home, 'data', 'pendientes.json'), 'utf8'))
+  return { deps, home, scriptInputs, crossInputs, opened, readDay, readWindow, readState, readPending }
 }
