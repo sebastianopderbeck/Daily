@@ -14,5 +14,6 @@
   },
   "schedule": { "lun": "11:00", "mar": "11:00", "mie": "11:00", "jue": "11:00", "vie": "11:00" },
   "weekClose": "18:00",
-  "slack": { "channels": ["soporte"] }
+  "slack": { "channels": ["soporte"] },
+  "duet": null
 }
