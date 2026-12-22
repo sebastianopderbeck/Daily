@@ -1,5 +1,6 @@
-import type { DailySchedule, DayFile, DayKey, Landing, WeekSnapshots } from '../../domain/types'
+import type { DailySchedule, DayFile, DayKey, Landing, PendingFile, WeekSnapshots } from '../../domain/types'
 import { fromStoredFile, reviveDates, type StoredDayFile } from '../../domain/dayFileCodec'
+import { pendingFileFrom } from '../../domain/pendingFileCodec'
 import { scheduleOrDefault } from '../../domain/schedule'
 
 declare global {
@@ -16,6 +17,7 @@ export interface DailyData {
   windows: Record<DayKey, DayFile>
   weeks: Record<DayKey, WeekSnapshots>
   landing: Landing | null
+  pendientes: PendingFile | null
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -44,5 +46,6 @@ export const readDaily = (): DailyData | null => {
     windows: filesOf(raw.windows),
     weeks: weeksOf(raw.weeks),
     landing: landingOf(raw.landing),
+    pendientes: pendingFileFrom(raw.pendientes),
   }
 }
