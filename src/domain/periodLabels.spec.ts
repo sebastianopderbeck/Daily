@@ -1,9 +1,9 @@
 import {
-  PERIOD_OPTIONS,
   dailyModeEyebrow,
   dailyModeTitle,
   periodNavLabel,
   periodSubtitle,
+  periodOptions,
   periodTitle,
   scriptStorageKey,
   summaryEyebrow,
@@ -70,12 +70,21 @@ describe('topicWhen', () => {
   })
 })
 
-describe('PERIOD_OPTIONS', () => {
+describe('periodOptions', () => {
   it('offers the day, the window and the week views in order', () => {
-    expect(PERIOD_OPTIONS.map(({ kind, label }) => [kind, label])).toEqual([
+    expect(periodOptions(false).map(({ kind, label }) => [kind, label])).toEqual([
       ['dia', 'Día'],
       ['ventana', 'Daily a daily'],
       ['semana', 'Semana'],
     ])
+  })
+
+  it('adds pending at the end when there is a pending file', () => {
+    expect(
+      periodOptions(true)
+        .map(({ kind, label }) => [kind, label])
+        .at(-1),
+    ).toEqual(['pendientes', 'Pendientes'])
+    expect(periodOptions(true)).toHaveLength(4)
   })
 })

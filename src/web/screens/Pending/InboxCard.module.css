@@ -1,0 +1,112 @@
+.groupLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 20px 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+
+.groupLabel:first-of-type {
+  margin-top: 0;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-other);
+}
+
+.dotMissing {
+  background: var(--color-danger);
+}
+
+.dotProgress {
+  background: var(--color-blue);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.collapsible {
+  margin-top: 4px;
+  border-top: 1px solid var(--color-border);
+}
+
+.more {
+  display: block;
+  padding: 10px 0 2px;
+  border: 0;
+  background: none;
+  color: var(--color-blue);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.more:hover {
+  color: var(--color-blue-hover);
+}
+
+.collapsible .rows {
+  margin-top: 4px;
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@keyframes revelar {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global([data-entrada]) .rows > * {
+    animation: aparecer 300ms cubic-bezier(0.2, 0, 0, 1) var(--retraso-fila, 0ms) both;
+  }
+
+  .revealed {
+    animation: revelar 200ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+}
+
+@supports (animation-delay: calc(sibling-index() * 0.1s)) {
+  .rows > * {
+    --retraso-fila: calc((sibling-index() - 1) * 35ms);
+  }
+}
+
+@supports not (animation-delay: calc(sibling-index() * 0.1s)) {
+  .rows > :nth-child(2) {
+    --retraso-fila: 35ms;
+  }
+
+  .rows > :nth-child(3) {
+    --retraso-fila: 70ms;
+  }
+
+  .rows > :nth-child(4) {
+    --retraso-fila: 105ms;
+  }
+
+  .rows > :nth-child(5) {
+    --retraso-fila: 140ms;
+  }
+
+  .rows > :nth-child(n + 6) {
+    --retraso-fila: 175ms;
+  }
+}
